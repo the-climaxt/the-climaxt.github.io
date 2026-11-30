@@ -2434,7 +2434,8 @@ var AR_KNOB={
   lineW:3,           /* the width of a run line, pixels */
   far:0.6,           /* FAR LINES (Tanner, Nov 30 2026: "I really like thinning out far lines"). 0 = every line the same. 1 = the farthest lines have a fifth of the width and are half see-through. */
   farNearM:250,      /* ...a line is "near" (full width) up to 250 m from you */
-  farFullM:4000      /* ...and as "far" as it gets from 4 km. Between the two, each doubling of the distance adds the same amount. */
+  farFullM:4000,     /* ...and as "far" as it gets from 4 km. Between the two, each doubling of the distance adds the same amount. */
+  zoomMax:6          /* THE LOCK: with the lines locked to a still picture, a pinch zooms the picture and the lines together, to 6 times at most */
 };
 var AR_COL={green:'#7BB800',blue:'#1E8FCB',black:'#241E2C',double:'#241E2C',unknown:'#8C8496',lift:'#FF4D9D',bootpack:'#F5E7C4',area:'#FBF6EC',closure:'#E5484D',oob:'#F5A524',pick:'#FFC53D',cream:'#FBF6EC',ink:'#241E2C'};
 var AR_CURV=(1-AR_KNOB.refraction)/(2*6371000);   /* metres of "drop" per metre of distance squared: Earth's curve, less the bending of light */
@@ -2598,17 +2599,18 @@ async function arOpen(){
    +'<select id="ar-zone" aria-label="Area"><option value="">All areas</option>'+zs.map(function(z){ return '<option value="'+esc(z.id)+'">'+esc(zoneName(z.id))+'</option>'; }).join('')+'</select>'
    +'<select id="ar-pos" aria-label="Where you stand"><option value="gps">My GPS position</option>'+(at?'<option value="at">Place from the link</option>':'')+lifts.map(function(l){ return '<option value="'+esc(l.ref)+'">Top of '+esc(l.name)+'</option>'; }).join('')+'</select></div>'
    +'<div id="ar-pop"><div><b id="ar-nm"></b><small id="ar-sub"></small><button id="ar-popx" aria-label="Clear the selection">&#10005;</button></div></div>'
-   +'<div id="ar-bot">'+arTuneHtml()+'<button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><button class="arb" id="ar-tn">Tune</button><input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
+   +'<div id="ar-bot">'+arTuneHtml()+'<button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-lk" style="display:none"></button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><button class="arb" id="ar-tn">Tune</button><input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
   document.body.appendChild(el);
   var fov=AR_KNOB.fovLongDeg; try{ var sv=parseFloat(localStorage.getItem('pr-ar-fov')); if(sv>20&&sv<120)fov=sv; }catch(e){}
   AR={el:el,video:el.querySelector('video'),img:el.querySelector('img'),cv:el.querySelector('canvas'),say:$('ar-say'),media:'none',motion:motion,
-      sens:null,yaw0:null,yaw:0,pitch:0,fov:fov,eye:AR_KNOB.eyeM,at:at,tune:false,frozen:null,zone:ZONE||'',posMode:'gps',P:null,lines:null,sky:null,sel:null,selSet:{},fs:null,us:null,ptr:{},W:0,H:0,dpr:1};
+      sens:null,yaw0:null,yaw:0,pitch:0,fov:fov,eye:AR_KNOB.eyeM,at:at,tune:false,frozen:null,lock:false,zoom:1,panX:0,panY:0,zone:ZONE||'',posMode:'gps',P:null,lines:null,sky:null,sel:null,selSet:{},fs:null,us:null,ptr:{},W:0,H:0,dpr:1};
   AR.g=AR.cv.getContext('2d'); $('ar-zone').value=AR.zone; if($('ar-zone').value!==AR.zone){ AR.zone=''; $('ar-zone').value=''; }
   $('ar-x').onclick=arClose; $('ar-popx').onclick=function(){ arSelect(null); };
   $('ar-zone').onchange=function(){ AR.zone=this.value; arZoneMark(); };
   $('ar-pos').onchange=function(){ arPosPick(this.value); };
   $('ar-fz').onclick=arFreeze; $('ar-ph').onclick=function(){ $('ar-file').click(); }; $('ar-file').onchange=arPhoto;
-  $('ar-rs').onclick=function(){ AR.yaw=0; AR.pitch=0; arFaceHill(); arSay(); };
+  $('ar-rs').onclick=function(){ AR.yaw=0; AR.pitch=0; arZoomSet(1,0,0); arFaceHill(); arSay(); };
+  $('ar-lk').onclick=arLockToggle; arLockShow();
   $('ar-tn').onclick=arTuneToggle; arTuneWire();
   arSize(); AR.onSize=function(){ arSize(); }; window.addEventListener('resize',AR.onSize);
   arPointers(); arSensors(); arCamera(); arSay('Reading the ground…');
@@ -2624,7 +2626,7 @@ function arClose(){
   window.removeEventListener('resize',A.onSize); window.removeEventListener('deviceorientation',A.onRel,true); window.removeEventListener('deviceorientationabsolute',A.onAbs,true);
   if(A.photoUrl)URL.revokeObjectURL(A.photoUrl); A.el.remove();
 }
-function arSize(){ var A=AR; A.W=A.el.clientWidth; A.H=A.el.clientHeight; A.dpr=Math.min(window.devicePixelRatio||1,2); A.cv.width=Math.round(A.W*A.dpr); A.cv.height=Math.round(A.H*A.dpr); arPopPos(); }
+function arSize(){ var A=AR; A.W=A.el.clientWidth; A.H=A.el.clientHeight; A.dpr=Math.min(window.devicePixelRatio||1,2); A.cv.width=Math.round(A.W*A.dpr); A.cv.height=Math.round(A.H*A.dpr); arZoomSet(A.zoom||1,A.panX||0,A.panY||0); arPopPos(); }
 
 /* ---- the camera, a photo, Freeze ---- */
 async function arCamera(){
@@ -2635,12 +2637,31 @@ async function arCamera(){
   }catch(e){ if(AR&&AR.media!=='photo'){ AR.media='none'; arSay('No camera on this device. Tap Photo to use a picture, then drag to turn.'); } }   /* with a photo already up, say nothing: the photo is the picture */
 }
 function arPhoto(){ var f=this.files&&this.files[0]; if(!f||!AR)return; if(AR.photoUrl)URL.revokeObjectURL(AR.photoUrl);
-  AR.photoUrl=URL.createObjectURL(f); AR.img.src=AR.photoUrl; AR.img.style.display=''; AR.video.style.display='none'; AR.media='photo'; AR.frozen=null; AR.yaw=0; AR.pitch=0; arFaceHill();
-  $('ar-fz').textContent='Live'; $('ar-fz').classList.add('on'); arSay('Photo: drag to turn until the cream ridge line is on the real ridge.'); this.value=''; }
+  AR.photoUrl=URL.createObjectURL(f); AR.img.src=AR.photoUrl; AR.img.style.display=''; AR.video.style.display='none'; AR.media='photo'; AR.frozen=null; AR.yaw=0; AR.pitch=0; AR.lock=false; arZoomSet(1,0,0); arFaceHill();
+  $('ar-fz').textContent='Live'; $('ar-fz').classList.add('on'); arLockShow(); arSay('Photo: drag to turn until the cream ridge line is on the real ridge. Then tap the lock: a pinch zooms the picture and the lines together.'); this.value=''; }
 /* Freeze: the picture and the motion sensor stop at this moment. Live: back to the moving camera. */
 function arFreeze(){ var A=AR, b=$('ar-fz');
   if(A.media==='photo'||A.frozen){ A.frozen=null; A.img.style.display='none'; A.video.style.display=''; if(A.media==='photo')A.media=A.stream?'video':'none'; try{ A.video.play(); }catch(e){} b.textContent='Freeze'; b.classList.remove('on'); arSay(); }
-  else{ A.frozen=arAngles(); try{ A.video.pause(); }catch(e){} b.textContent='Live'; b.classList.add('on'); arSay('Frozen. Drag, pinch and tap still work.'); } }
+  else{ A.frozen=arAngles(); try{ A.video.pause(); }catch(e){} b.textContent='Live'; b.classList.add('on'); arSay('Frozen. Drag and pinch line up the lines. Tap the lock: then a pinch zooms the picture and the lines together.'); }
+  arLockShow(); }
+
+/* ---- THE LOCK (Tanner, Nov 30 2026: "when we choose freeze, we should be able to pinch to zoom with the background matching so we
+   can easily tap the further ones" ... "what about a little lock that defaults unlocked") ----
+   The lock button shows only when the picture is still (Freeze, or a Photo).
+     UNLOCKED (the start): fingers line up the lines on the picture - a drag turns them, a pinch changes their size.
+     LOCKED: the lines are fixed to the picture. A pinch zooms both, a drag moves both, a tap picks a line.
+   The zoom is A.zoom (1 = no zoom) and A.panX / A.panY (how far the zoomed picture is moved, in screen pixels):
+     a point of the picture at (x, y) is shown at (panX + zoom * x, panY + zoom * y). */
+function arLockIcon(on){ return '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><rect x="3" y="7.5" width="10" height="6.5" rx="1.5"/><path d="'+(on?'M5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5':'M5.5 7.5V5a2.5 2.5 0 0 1 4.9-.8')+'"/></svg>'; }
+function arLockShow(){ var A=AR, b=$('ar-lk'); if(!A||!b)return; var still=!!(A.frozen||A.media==='photo');
+  if(!still){ A.lock=false; arZoomSet(1,0,0); }                                    /* a moving picture: no lock, no zoom */
+  b.style.display=still?'':'none'; b.innerHTML=arLockIcon(A.lock); b.classList.toggle('on',A.lock); b.setAttribute('aria-pressed',A.lock?'true':'false');
+  b.setAttribute('aria-label',A.lock?'Unlock the lines: fingers line them up again':'Lock the lines to the picture: a pinch then zooms both'); }
+function arLockToggle(){ var A=AR; A.lock=!A.lock; arLockShow();
+  arSay(A.lock?'Locked. Pinch: zoom. Drag: move. Tap a line: its name. Tap the lock again to line up.':'Unlocked. Drag and pinch line up the lines.'); }
+/* arZoomSet() - set the zoom and the move. The picture always covers the screen (no empty edge). */
+function arZoomSet(z,px,py){ var A=AR; if(!A)return; z=Math.max(1,Math.min(AR_KNOB.zoomMax,z)); A.zoom=z; A.panX=Math.min(0,Math.max(A.W-z*A.W,px)); A.panY=Math.min(0,Math.max(A.H-z*A.H,py));
+  var t=z===1?'':'translate('+A.panX.toFixed(1)+'px,'+A.panY.toFixed(1)+'px) scale('+z.toFixed(4)+')'; [A.video,A.img].forEach(function(e){ e.style.transformOrigin='0 0'; e.style.transform=t; }); }
 
 /* ---- the motion sensor and the compass ----
    "deviceorientation" = the three angles, steady but with no fixed north on most phones.
@@ -2698,15 +2719,20 @@ function arSelect(ref){ var A=AR, pop=$('ar-pop'); A.sel=ref; A.selSet={};
   $('ar-nm').textContent=plainName(name); $('ar-sub').textContent=sub; pop.style.display='flex';
 }
 
-/* ---- fingers: one finger still = a tap; one finger moving = align; two fingers = size ---- */
+/* ---- fingers: one finger still = a tap; one finger moving = align; two fingers = size.
+        With the LOCK on: one finger moving = move the zoomed picture; two fingers = zoom the picture and the lines together ---- */
 function arPointers(){ var A=AR, c=A.cv;
   function two(){ var k=Object.keys(A.ptr); return k.length===2?Math.hypot(A.ptr[k[0]].x-A.ptr[k[1]].x,A.ptr[k[0]].y-A.ptr[k[1]].y):0; }
-  c.addEventListener('pointerdown',function(e){ try{ c.setPointerCapture(e.pointerId); }catch(x){} A.ptr[e.pointerId]={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now(),moved:false}; A.pinch=two(); A.pinchFov=A.fov; });
+  function mid(){ var k=Object.keys(A.ptr), r=c.getBoundingClientRect(); return k.length===2?[(A.ptr[k[0]].x+A.ptr[k[1]].x)/2-r.left,(A.ptr[k[0]].y+A.ptr[k[1]].y)/2-r.top]:[A.W/2,A.H/2]; }      /* the point between the two fingers */
+  c.addEventListener('pointerdown',function(e){ try{ c.setPointerCapture(e.pointerId); }catch(x){} A.ptr[e.pointerId]={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:Date.now(),moved:false}; A.pinch=two(); A.pinchFov=A.fov;
+    var m0=mid(); A.pinchZoom=A.zoom; A.pinchAt=[(m0[0]-A.panX)/A.zoom,(m0[1]-A.panY)/A.zoom]; });      /* pinchAt = the point of the picture that is between the fingers when the pinch starts */
   c.addEventListener('pointermove',function(e){ var p=A.ptr[e.pointerId]; if(!p)return; var dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
     if(Math.hypot(p.x-p.x0,p.y-p.y0)>AR_KNOB.tapMovePx)p.moved=true;
-    var n=Object.keys(A.ptr).length, F=arFocal();
+    var n=Object.keys(A.ptr).length, F=arFocal()*A.zoom;
     if(n===2&&A.pinch){ Object.keys(A.ptr).forEach(function(id){ A.ptr[id].moved=true; });   /* a pinch is never a tap, also for the finger that stays still */
-      var d=two(); if(d>10){ var F0=arFocalPx(arLongPx(),A.pinchFov)*d/A.pinch; A.fov=Math.max(25,Math.min(110,2*Math.atan((arLongPx()/2)/F0)*180/Math.PI)); } }
+      var d=two(); if(d>10&&A.lock){ var z=Math.max(1,Math.min(AR_KNOB.zoomMax,A.pinchZoom*d/A.pinch)), m1=mid(); arZoomSet(z,m1[0]-z*A.pinchAt[0],m1[1]-z*A.pinchAt[1]); }      /* LOCKED: zoom; the point between the fingers stays between them */
+      else if(d>10){ var F0=arFocalPx(arLongPx(),A.pinchFov)*d/A.pinch; A.fov=Math.max(25,Math.min(110,2*Math.atan((arLongPx()/2)/F0)*180/Math.PI)); } }
+    else if(n===1&&p.moved&&A.lock)arZoomSet(A.zoom,A.panX+dx,A.panY+dy);      /* LOCKED: move the zoomed picture and the lines */
     else if(n===1&&p.moved){ A.yaw+=Math.atan(dx/F)*180/Math.PI; A.pitch+=Math.atan(dy/F); if(A.pitch>1.4)A.pitch=1.4; if(A.pitch<-1.4)A.pitch=-1.4; A.fs=null; } });
   function up(e){ var p=A.ptr[e.pointerId]; if(!p)return; delete A.ptr[e.pointerId];
     if(A.pinch&&Object.keys(A.ptr).length<2){ A.pinch=0; try{ localStorage.setItem('pr-ar-fov',A.fov.toFixed(1)); }catch(x){} }
@@ -2727,7 +2753,8 @@ function arDraw(){ var A=AR, g=A.g, W=A.W, H=A.H; g.setTransform(A.dpr,0,0,A.dpr
     var f=A.fs, u=A.us, fl=Math.hypot(f[0],f[1],f[2]); f=[f[0]/fl,f[1]/fl,f[2]/fl]; var r=[f[1]*u[2]-f[2]*u[1], f[2]*u[0]-f[0]*u[2], f[0]*u[1]-f[1]*u[0]], rl=Math.hypot(r[0],r[1],r[2]); r=[r[0]/rl,r[1]/rl,r[2]/rl];
     B={f:f,r:r,u:[r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]]}; }
   else{ A.fs=B.f.slice(); A.us=B.u.slice(); }
-  A.B=B; var F=arFocal(), cx=W/2, cy=H/2, lim=6*Math.max(W,H);
+  /* THE ZOOM: the lines are drawn for the zoomed and moved picture - a longer focal length and a moved centre. Their width does not grow. */
+  var Z=A.zoom||1; A.B=B; var F=arFocal()*Z, cx=(A.panX||0)+Z*W/2, cy=(A.panY||0)+Z*H/2, lim=6*Math.max(W,H)*Z;
   g.lineJoin='round'; g.lineCap='round';
   /* the ridge line: ink under, cream dashes on top */
   if(A.sky){ var sp=new Path2D(), pen=false, n=A.sky.length, st=AR_KNOB.skyStepDeg*Math.PI/180;
@@ -2745,9 +2772,14 @@ function arDraw(){ var A=AR, g=A.g, W=A.W, H=A.H; g.setTransform(A.dpr,0,0,A.dpr
       if(on&&b===band)path.lineTo(q2[0],q2[1]);
       else{ path=new Path2D(); paths.push([L,path,b/NB]); if(on){ path.moveTo(px,py); path.lineTo(q2[0],q2[1]); } else path.moveTo(q2[0],q2[1]); band=b; }      /* a new piece starts where the last one ended */
       on=true; px=q2[0]; py=q2[1]; } }
-  function stroke(sel){ paths.forEach(function(x){ var L=x[0], isSel=!!A.selSet[L.ref]; if(isSel!==sel)return; var f=sel?0:x[2]*far, w=Math.max(0.7,(L.kind==='run'?AR_KNOB.lineW:AR_KNOB.lineW-0.5)*(1-0.8*f)), light=(L.col===AR_COL.area||L.col===AR_COL.bootpack);
-    g.globalAlpha=((anySel&&!sel)?0.4:1)*(1-0.5*f); g.strokeStyle=sel?AR_COL.pick:(light?AR_COL.ink:AR_COL.cream); g.lineWidth=w+(sel?6:2.5)*(1-0.75*f); g.stroke(x[1]); g.strokeStyle=L.col; g.lineWidth=w; g.stroke(x[1]); }); g.globalAlpha=1; }
-  stroke(false); stroke(true);   /* the picked run last, so it is on top */
+  /* MERGED LINES (Tanner, Nov 30 2026: "a merged line doesn't show the halo around the end of the line segment"): every line has a
+     light edge (the halo) under its colour. ALL halos are drawn first, then ALL colours, so a halo is never on top of a colour:
+     a run that joins another run flows into it. halo = true draws the edges, halo = false the colours. */
+  function stroke(sel,halo){ paths.forEach(function(x){ var L=x[0], isSel=!!A.selSet[L.ref]; if(isSel!==sel)return; var f=sel?0:x[2]*far, w=Math.max(0.7,(L.kind==='run'?AR_KNOB.lineW:AR_KNOB.lineW-0.5)*(1-0.8*f)), light=(L.col===AR_COL.area||L.col===AR_COL.bootpack);
+    g.globalAlpha=((anySel&&!sel)?0.4:1)*(1-0.5*f);
+    if(halo){ g.strokeStyle=sel?AR_COL.pick:(light?AR_COL.ink:AR_COL.cream); g.lineWidth=w+(sel?6:2.5)*(1-0.75*f); } else { g.strokeStyle=L.col; g.lineWidth=w; }
+    g.stroke(x[1]); }); g.globalAlpha=1; }
+  stroke(false,true); stroke(false,false); stroke(true,true); stroke(true,false);   /* the picked run last, so it is on top */
   if(A.tune&&(A.tick=(A.tick||0)+1)%6===0)arTuneSync();   /* the Tune panel's numbers follow a drag, a pinch and the motion sensor */
 }
 
