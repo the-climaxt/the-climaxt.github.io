@@ -280,7 +280,8 @@ return maplibregl$1;
 'use strict';
 /* ====================== KNOBS ======================
    Ribbons — Playbook §10 / Huck Ribbons3D.ts, metres. */
-var RUN_WIDTH_M=9, RUN_LIFT_M=4.5, LIFT_WIDTH_M=6, LIFT_LIFT_M=12, TOWER_EVERY_M=100, TOWER_HALF_M=9, TOWER_WIDTH_M=4,
+var RUN_ROUND_ENDS=true, CAP_STEPS=8,   /* ROUND ENDS (Tanner, Nov 30 2026: "Can we update the 3D map to round ends?"): each end of a run ribbon is closed with a half circle made of 8 slices. false = square ends, as before. */
+    RUN_WIDTH_M=9, RUN_LIFT_M=4.5, LIFT_WIDTH_M=6, LIFT_LIFT_M=12, TOWER_EVERY_M=100, TOWER_HALF_M=9, TOWER_WIDTH_M=4,
     AREA_WIDTH_M=4, AREA_LIFT_M=2, AREA_EDGE_ALPHA=0.14, AREA_GLOW_M=60, AREA_GLOW_ALPHA=0.24, SHADOW_LIFT_M=0.8,   /* glades: a faint edge until picked, then a soft glow that fades out past the edge (Tanner, Sep 4: "the edge of a glade is a little hard to exactly nail down") */ SHADOW_RUN_OFFSET_M=5, SHADOW_LIFT_OFFSET_M=14,
     SHADOW_RGBA=[0x20/255,0x24/255,0x2c/255,0.22], HI_PULSE_MS=1500,
     LIFT_FROM_ZOOM=15.5, LIFT_PER_ZOOM_M=22, LIFT_MAX_M=110, XRAY_BELOW_ZOOM=14.2, MIN_WIDTH_PX=2.2,
@@ -416,6 +417,7 @@ function start(){
   GEOM=JSON.parse(new TextDecoder().decode(PARTS['geometry.json']));
   NAMES=JSON.parse(new TextDecoder().decode(PARTS['names.json']));
   dropLinks();
+  if(typeof snapRunEnds==='function')snapRunEnds();   /* run ends that touch (snap.js, Nov 30 2026): before anything reads the lines to draw them. Not in the editor. */
   buildGroups();
   var protocol=new pmtiles.Protocol(); PROTOCOL=protocol;
   maplibregl.addProtocol('pmtiles',function(req,abort){return protocol.tile(req,abort);});
@@ -1406,10 +1408,18 @@ Ribbons3D.prototype.build=function(gl){
       for(var k=0;k<=CORNER_STEPS;k++){ var t=k/CORNER_STEPS, u=1-t; out.push([u*u*a[0]+2*u*t*p1[0]+t*t*b[0], u*u*a[1]+2*u*t*p1[1]+t*t*b[1], u*u*a[2]+2*u*t*p1[2]+t*t*b[2]]); } }
     out.push(P[P.length-1]); return out; }
   function push(arr,x,y,z,sx,sy,c,id){ arr.push(x*unit,-y*unit,z*unit,sx*unit,-sy*unit,c[0],c[1],c[2],c[3],id); }
-  function ribbon(arr,pts,width,lift,c,id,dx,dy){ dx=dx||0;dy=dy||0; var n=pts.length; if(n<2)return; var C=[],S=[];
+  /* ribbon() - a flat band along a line. C = the middle of the band at each point; S = the step from the middle to one edge
+     (half a width, square to the line). caps = true closes both ends with a half circle: a fan of CAP_STEPS thin slices
+     around the end point, from one edge, round the front, to the other edge. The slices use the same "step from the middle"
+     as the band's edges, so they grow and shrink with the band (a picked run is drawn wider). */
+  function ribbon(arr,pts,width,lift,c,id,dx,dy,caps){ dx=dx||0;dy=dy||0; var n=pts.length; if(n<2)return; var C=[],S=[];
     for(var i=0;i<n;i++){ var a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)]; var ex_=b[0]-a[0],ey=b[1]-a[1],len=Math.hypot(ex_,ey)||1; ex_/=len;ey/=len; C.push([pts[i][0]+dx,pts[i][1]+dy,pts[i][2]+lift]); S.push([-ey*width/2,ex_*width/2]); }
     function v(i,side){ push(arr,C[i][0],C[i][1],C[i][2],S[i][0]*side,S[i][1]*side,c,id); }
-    for(var j=0;j<n-1;j++){ v(j,1);v(j,-1);v(j+1,1); v(j,-1);v(j+1,-1);v(j+1,1); } }
+    for(var j=0;j<n-1;j++){ v(j,1);v(j,-1);v(j+1,1); v(j,-1);v(j+1,-1);v(j+1,1); }
+    if(caps&&RUN_ROUND_ENDS&&CAP_STEPS>0)[0,n-1].forEach(function(i){ var a=pts[Math.max(0,i-1)], b=pts[Math.min(n-1,i+1)], ux=b[0]-a[0], uy=b[1]-a[1], ul=Math.hypot(ux,uy)||1, out=i?1:-1,
+        D=[out*ux/ul*width/2,out*uy/ul*width/2];                                                    /* D = half a width straight on, past the end */
+      function edge(k){ var t=Math.PI*k/CAP_STEPS; return [S[i][0]*Math.cos(t)+D[0]*Math.sin(t),S[i][1]*Math.cos(t)+D[1]*Math.sin(t)]; }      /* k = 0: one edge; half way: straight on; k = CAP_STEPS: the other edge */
+      for(var k=0;k<CAP_STEPS;k++){ var p=edge(k), q=edge(k+1); push(arr,C[i][0],C[i][1],C[i][2],0,0,c,id); push(arr,C[i][0],C[i][1],C[i][2],p[0],p[1],c,id); push(arr,C[i][0],C[i][1],C[i][2],q[0],q[1],c,id); } }); }
   /* a one-sided band along a ring, from the ring outward (sign says which side is out), colour c0 on the ring fading to c1 at the far edge.
      Widths here are pre-divided by HI_WIDEN because the shader widens every highlighted vertex by that much. */
   /* the glow band around a glade. The outline may be ragged (a stand traced off the 1 m forest mask has a bend every
@@ -1445,19 +1455,19 @@ Ribbons3D.prototype.build=function(gl){
   /* edit mode: a hidden line (override null) is skipped, a moved line uses its new shape */
   var ov=self.overrides||{};
   Object.keys(this.geom.runs).forEach(function(ref){ if(ref in ov&&ov[ref]===null)return; if(typeof isCentreline==='function'&&isCentreline(ref))return; var pts=local(ref in ov?ov[ref]:self.geom.runs[ref]), id=idOf(ref), d=self.diffOf(ref);
-    ribbon(shadow,pts,RUN_WIDTH_M-2,SHADOW_LIFT_M,SHADOW_RGBA,-2,SHADOW_RUN_OFFSET_M,SHADOW_RUN_OFFSET_M);
-    ribbon(opaque,pts,RUN_WIDTH_M,RUN_LIFT_M+extra,self.colours.run[d]||self.colours.run.unknown,id);
+    ribbon(shadow,pts,RUN_WIDTH_M-2,SHADOW_LIFT_M,SHADOW_RGBA,-2,SHADOW_RUN_OFFSET_M,SHADOW_RUN_OFFSET_M,true);
+    ribbon(opaque,pts,RUN_WIDTH_M,RUN_LIFT_M+extra,self.colours.run[d]||self.colours.run.unknown,id,0,0,true);
     var n=(typeof NAMES!=='undefined'&&NAMES.runs[ref])||{}, nm=(self.nameOverrides&&self.nameOverrides[ref])||(typeof shownName==='function'&&(n.label||n.pr||n.osm)?shownName(ref):(n.label||n.pr||n.osm||'')); pins(ref,pts,d in LABELS.ink?d:'unknown',nm,RUN_LIFT_M+extra,id); });
   /* edit mode: extra ribbons that are not (yet) in the package — the lower half of a cut run, drawn like its parent so it doesn't look deleted */
   Object.keys(self.extras||{}).forEach(function(key){ var x=self.extras[key], pts=local(x.pts), id=idOf(x.ref), d=x.d||'unknown';
-    ribbon(shadow,pts,RUN_WIDTH_M-2,SHADOW_LIFT_M,SHADOW_RGBA,-2,SHADOW_RUN_OFFSET_M,SHADOW_RUN_OFFSET_M);
-    ribbon(opaque,pts,RUN_WIDTH_M,RUN_LIFT_M+extra,self.colours.run[d]||self.colours.run.unknown,id);
+    ribbon(shadow,pts,RUN_WIDTH_M-2,SHADOW_LIFT_M,SHADOW_RGBA,-2,SHADOW_RUN_OFFSET_M,SHADOW_RUN_OFFSET_M,true);
+    ribbon(opaque,pts,RUN_WIDTH_M,RUN_LIFT_M+extra,self.colours.run[d]||self.colours.run.unknown,id,0,0,true);
     if(x.label)pins(x.ref,pts,d in LABELS.ink?d:'unknown',x.label,RUN_LIFT_M+extra,id); });
   Object.keys(this.geom.lifts).forEach(function(ref){ if(ref in ov&&ov[ref]===null)return; var pts=local(ref in ov?ov[ref]:self.geom.lifts[ref]), id=idOf(ref);
     var ln=(typeof NAMES!=='undefined'&&NAMES.lifts[ref])||{};
     if(ln.type==='bootpack'){   /* a hike up: a narrow cream ribbon hugging the snow like a run, no cable, no towers; its label in the run ink */
-      ribbon(shadow,pts,RUN_WIDTH_M-2,SHADOW_LIFT_M,SHADOW_RGBA,-2,SHADOW_RUN_OFFSET_M,SHADOW_RUN_OFFSET_M);
-      ribbon(opaque,pts,RUN_WIDTH_M-1,RUN_LIFT_M+extra,self.colours.bootpack,id);
+      ribbon(shadow,pts,RUN_WIDTH_M-2,SHADOW_LIFT_M,SHADOW_RGBA,-2,SHADOW_RUN_OFFSET_M,SHADOW_RUN_OFFSET_M,true);
+      ribbon(opaque,pts,RUN_WIDTH_M-1,RUN_LIFT_M+extra,self.colours.bootpack,id,0,0,true);
       pins(ref,pts,'unknown',(ln.pr||ln.name||'')+' · bootpack',RUN_LIFT_M+extra,id); return; }
     ribbon(shadow,pts,LIFT_WIDTH_M,SHADOW_LIFT_M,SHADOW_RGBA,-2,SHADOW_LIFT_OFFSET_M,SHADOW_LIFT_OFFSET_M);
     ribbon(opaque,pts,LIFT_WIDTH_M,LIFT_LIFT_M+extra,self.colours.lift,id);
@@ -2823,6 +2833,124 @@ function arTuneWire(){ var box=$('ar-tune');
 
 /* for the maths test (node _work/tests/test_ar_math.js): the page itself never uses this line */
 if(typeof module!=='undefined'&&module.exports)module.exports={AR_KNOB:AR_KNOB,arLon2x:arLon2x,arLat2y:arLat2y,arDemAssemble:arDemAssemble,arElev:arElev,arPlace:arPlace,arVisible:arVisible,arSkyline:arSkyline,arLine:arLine,arBasis:arBasis,arProject:arProject,arFocalPx:arFocalPx,arFarPart:arFarPart,arPick:arPick};
+
+/* snap.js — RUN ENDS THAT TOUCH.   (Nov 30 2026)
+   =====================================================================================================================
+   WHAT THIS IS, IN ONE SENTENCE
+   When the 3D page opens a hill, this moves the END of a run onto the run that it joins, where the drawn end stops a
+   few metres short of that run or goes a few metres past it.
+
+   WHY (Tanner, Nov 30 2026)
+   "I still don't love how line segments don't merge into other lines. This is true across all the maps in the app."
+   "they should touch, yes."
+   The run lines came from OpenStreetMap and from hand drawing. Where a run flows into a different run, the mapper often
+   stopped the line a few metres before the other line, or drew a few metres over it. On the map that reads as a loose end.
+   A count on Nov 30 2026 (all ten hills): 1,672 ends touch a different run, 932 stop 1 to 30 m short, 111 go past.
+
+   WHERE IT WORKS
+   Only in the page, on the copy of the lines that the page holds in memory (GEOM.runs). The hill's files are not changed,
+   no map needs a new seal, and the ski-to answers are not touched. The 3D map's ribbons, the run names on the map and the
+   camera view all read GEOM.runs, so all of them get the moved ends.
+   NOT in the editor (address with &edit=1): the editor must show and export the lines exactly as they are in the files.
+   Switch it off for one visit with &snap=0 in the address (to compare).
+
+   THE RULE (the numbers are in SNAP_KNOB)
+     1. An end that is 1 m or less from a different run TOUCHES. Nothing to do. The same when the other run joins THIS
+        run a few metres in from the end: the two touch already, and the end is the run's true start or finish.
+     2. GOES PAST: the last piece of the run crosses a different run, and the part beyond the crossing is 15 m or
+        shorter. The run is cut back to the crossing. (A run is NOT cut where another run only ends on it: that is a
+        join, and the run that is joined keeps its full length.)
+     3. STOPS SHORT: the end is 15 m or less from a different run. The run gets one more point, on that run:
+          - first choice: straight on, the way the run was heading, if that reaches the other run within 35 m
+            (a run that flows in at a flat angle then merges smoothly, with no hook);
+          - else the nearest point of the other run.
+     4. An end that is 15 to 30 m from a different run is NOT moved (it may be right as drawn). It goes on a list
+        (the report's "left") for a person to look at.
+   The new point takes its height from the run it lands on.
+
+   WHERE EACH PART IS
+     1. KNOBS          2. snapEnds() - the rule, one pass, on any set of lines; snapEndsAll() - until nothing changes
+     3. snapRunEnds() - the page's hook: called once from start() in 3d.template.html
+   Tests: node _work\tests\test_snap_ends.js
+   ===================================================================================================================== */
+
+/* ---------------- 1. KNOBS ---------------- */
+var SNAP_KNOB={
+  on:true,       /* false = the page draws the lines exactly as they are in the files */
+  touchM:1,      /* an end this near a different run touches it already */
+  nearM:15,      /* an end up to this far from a different run is moved onto it; a part that goes up to this far past a crossing is cut off */
+  rayM:35,       /* "straight on" may be this long at most (a run that flows in at a flat angle needs more than its gap) */
+  listM:30       /* an end between nearM and this is not moved; it goes on the list to look at */
+};
+var SNAP_REPORT=null;   /* what the last run of the rule did on this page: {touch, moved, cut, left:[...], done:[...]} */
+
+/* ---------------- 2. THE RULE ----------------
+   runs = {name-in-the-files: [[lon, lat, height], ...]}. The lines are changed in place. Returns the report. */
+function snapEnds(runs,K){
+  K=K||SNAP_KNOB; var refs=Object.keys(runs).filter(function(r){ return runs[r]&&runs[r].length>=2; }), rep={touch:0,moved:0,cut:0,left:[],done:[]};      /* done = every end that was moved or cut (for a picture, or to look one up) */
+  if(refs.length<2)return rep;
+  /* work in metres east / north of the first point of the first line (a hill is small: a flat sheet is good enough) */
+  var g0=runs[refs[0]][0], lon0=g0[0], lat0=g0[1], kx=111320*Math.cos(lat0*Math.PI/180), ky=110574, L={}, BX={};
+  refs.forEach(function(r){ var b=[1e12,1e12,-1e12,-1e12]; L[r]=runs[r].map(function(q){ var x=(q[0]-lon0)*kx, y=(q[1]-lat0)*ky; if(x<b[0])b[0]=x; if(y<b[1])b[1]=y; if(x>b[2])b[2]=x; if(y>b[3])b[3]=y; return [x,y,q[2]]; }); BX[r]=b; });
+  function far(P,b,m){ return P[0]<b[0]-m||P[0]>b[2]+m||P[1]<b[1]-m||P[1]>b[3]+m; }                       /* is P more than m outside the box b? */
+  function nearSeg(P,a,b){ var dx=b[0]-a[0], dy=b[1]-a[1], l2=dx*dx+dy*dy, t=l2?((P[0]-a[0])*dx+(P[1]-a[1])*dy)/l2:0; t=Math.max(0,Math.min(1,t)); return [Math.hypot(P[0]-a[0]-t*dx,P[1]-a[1]-t*dy),t]; }   /* how far P is from the piece a-b, and where on it */
+  function hit(a,b,c,d){ var rx=b[0]-a[0], ry=b[1]-a[1], sx=d[0]-c[0], sy=d[1]-c[1], den=rx*sy-ry*sx; if(Math.abs(den)<1e-9)return null;      /* where the pieces a-b and c-d cross: [part of a-b, part of c-d], or null */
+    var t=((c[0]-a[0])*sy-(c[1]-a[1])*sx)/den, u=((c[0]-a[0])*ry-(c[1]-a[1])*rx)/den; return (t>=0&&t<=1&&u>=0&&u<=1)?[t,u]:null; }
+  function zOn(c,d,u){ return (c[2]==null||d[2]==null)?(c[2]!=null?c[2]:d[2]):c[2]+(d[2]-c[2])*u; }                                    /* the height at part u of the piece c-d */
+  var plan=[];   /* what to do, worked out for ALL ends before any line is changed (so one change cannot spoil the next) */
+  refs.forEach(function(r){ var p=L[r], n=p.length; [0,1].forEach(function(e){ var E=e?p[n-1]:p[0], In=e?p[n-2]:p[1];      /* E = the end; In = the next point inward */
+    /* a. the nearest different run */
+    var best=Infinity, bh=null;
+    refs.forEach(function(r2){ if(r2===r||far(E,BX[r2],K.listM+1))return; var q=L[r2]; for(var j=1;j<q.length;j++){ var s=nearSeg(E,q[j-1],q[j]); if(s[0]<best){ best=s[0]; bh={r2:r2,j:j,t:s[1]}; } } });
+    if(!bh)return; if(best<=K.touchM){ rep.touch++; return; }
+    /* b. GOES PAST? look at the last two pieces of the run, from the end inward */
+    var acc=0, cutAt=null;
+    for(var k=0;k<2&&k+1<n&&!cutAt;k++){ var A=e?p[n-1-k]:p[k], B=e?p[n-2-k]:p[k+1], len=Math.hypot(B[0]-A[0],B[1]-A[1]), bestT=2, bz=null;
+      refs.forEach(function(r2){ if(r2===r||far(A,BX[r2],len+1))return; var q=L[r2]; for(var j=1;j<q.length;j++){ var h=hit(A,B,q[j-1],q[j]); if(!h)continue; var sl=Math.hypot(q[j][0]-q[j-1][0],q[j][1]-q[j-1][1]);
+          if((j===1&&h[1]*sl<1)||(j===q.length-1&&(1-h[1])*sl<1))continue;      /* the other run only ENDS here (it joins this run): that is not a crossing, and this run is not cut */
+          if(h[0]<bestT){ bestT=h[0]; bz=zOn(q[j-1],q[j],h[1]); } } });
+      if(bestT<=1){ var beyond=acc+bestT*len; if(beyond>0.05&&beyond<=K.nearM&&n-(k+1)>=1)cutAt={drop:k+1,pt:[A[0]+(B[0]-A[0])*bestT,A[1]+(B[1]-A[1])*bestT,bz]}; break; }      /* the first crossing from the end decides */
+      acc+=len; }
+    if(cutAt){ plan.push({r:r,e:e,drop:cutAt.drop,pt:cutAt.pt,how:'cut',gap:best}); rep.cut++; return; }
+    /* b2. the two runs touch already, a little way in from this end (the other run joins THIS run there)? Then this end is the true
+       start or finish of the run, a few metres beyond the join. It stays. */
+    var qn=L[bh.r2], Np=[qn[bh.j-1][0]+(qn[bh.j][0]-qn[bh.j-1][0])*bh.t,qn[bh.j-1][1]+(qn[bh.j][1]-qn[bh.j-1][1])*bh.t], own=Infinity;
+    for(var i0=1;i0<n;i0++){ var so=nearSeg(Np,p[i0-1],p[i0])[0]; if(so<own)own=so; }
+    if(own<=K.touchM){ rep.touch++; return; }
+    /* c. STOPS SHORT */
+    if(best<=K.nearM){ var q2=L[bh.r2], c=q2[bh.j-1], d=q2[bh.j], pt=[c[0]+(d[0]-c[0])*bh.t,c[1]+(d[1]-c[1])*bh.t,zOn(c,d,bh.t)];      /* the nearest point of the other run */
+      var hx=E[0]-In[0], hy=E[1]-In[1], hl=Math.hypot(hx,hy);
+      if(hl>0.01){ var R=[E[0]+hx/hl*K.rayM,E[1]+hy/hl*K.rayM], bt=2, bp=null;                                                    /* straight on: does it reach that run? */
+        for(var j2=1;j2<q2.length;j2++){ var h2=hit(E,R,q2[j2-1],q2[j2]); if(h2&&h2[0]<bt){ bt=h2[0]; bp=[E[0]+(R[0]-E[0])*h2[0],E[1]+(R[1]-E[1])*h2[0],zOn(q2[j2-1],q2[j2],h2[1])]; } }
+        if(bp)pt=bp; }
+      plan.push({r:r,e:e,drop:0,pt:pt,how:'moved',gap:best,other:bh.r2}); rep.moved++; return; }
+    /* d. 15 to 30 m: for a person to look at */
+    if(best<=K.listM)rep.left.push({ref:r,end:e?'last':'first',gapM:Math.round(best*10)/10,other:bh.r2,lon:Math.round((lon0+E[0]/kx)*1e6)/1e6,lat:Math.round((lat0+E[1]/ky)*1e6)/1e6});
+  }); });
+  /* do it: take the points beyond a crossing away, then put the new end point on */
+  plan.forEach(function(a){ var g=runs[a.r], q=[Math.round((lon0+a.pt[0]/kx)*1e7)/1e7,Math.round((lat0+a.pt[1]/ky)*1e7)/1e7]; if(a.pt[2]!=null)q.push(Math.round(a.pt[2]*10)/10);
+    if(a.e){ for(var i=0;i<a.drop;i++)g.pop(); g.push(q); } else { for(var i2=0;i2<a.drop;i2++)g.shift(); g.unshift(q); }
+    rep.done.push({ref:a.r,end:a.e?'last':'first',how:a.how,gapM:Math.round(a.gap*10)/10,other:a.other||null,lon:q[0],lat:q[1]}); });
+  return rep;
+}
+
+/* snapEndsAll() - the rule, again and again until it changes nothing (3 times at most). One time is not always enough: an end
+   can be moved onto a run whose own end is then cut back. The report adds up what all the passes did. */
+function snapEndsAll(runs,K){ var rep={touch:0,moved:0,cut:0,left:[],done:[],passes:0};
+  for(var i=0;i<3;i++){ var r=snapEnds(runs,K); rep.passes++; rep.moved+=r.moved; rep.cut+=r.cut; rep.touch=r.touch; rep.left=r.left; rep.done=rep.done.concat(r.done); if(!r.moved&&!r.cut)break; }
+  return rep; }
+
+/* ---------------- 3. THE PAGE'S HOOK ----------------
+   start() in 3d.template.html calls this one time, after the hill's files are read and before anything is drawn. */
+function snapRunEnds(){
+  SNAP_REPORT=null; if(!SNAP_KNOB.on||!GEOM||!GEOM.runs)return;
+  if(typeof EDIT!=='undefined'&&EDIT)return;                 /* the editor shows the lines as they are in the files */
+  if(typeof Q!=='undefined'&&Q.get('snap')==='0')return;     /* &snap=0: off for this visit */
+  SNAP_REPORT=snapEndsAll(GEOM.runs,SNAP_KNOB);
+}
+
+/* for the tests (node): the rule and its knobs */
+if(typeof module!=='undefined'&&module.exports)module.exports={SNAP_KNOB:SNAP_KNOB,snapEnds:snapEnds,snapEndsAll:snapEndsAll};
 
 boot();
 </script>
