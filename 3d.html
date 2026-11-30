@@ -2421,7 +2421,8 @@ var AR_KNOB={
   losStepM:20,       /* the sight line is checked each 20 m ... */
   losSkipNearM:40,   /* ... but not in the first 40 m from your feet (the ground you stand on must not hide the view) */
   losSkipFarM:25,    /* ... and not in the last 25 m before the point (a point must not hide behind its own slope) */
-  losLiftM:3,        /* a line is drawn 3 m above the snow, like the ribbons on the 3D map */
+  losLiftM:3,        /* the seen-or-hidden check takes a line as 3 m above the snow, so a small roll in the ground does not hide it */
+  drawLiftM:0,       /* ...but the line is DRAWN on the snow, 0 m up (Tanner, Nov 30 2026: "the lines for this should roughly be on the ground, not elevated"). A lift is drawn on the snow under its cable. */
   losTolM:4,         /* the ground must be 4 m above the sight line before it hides a point (the ground grid is coarse) */
   skyStepDeg:0.5,    /* the ridge line has one point each half degree around you */
   skyStepM:25, skyMaxM:15000,   /* each of those looks outward in 25 m steps, to 15 km at most */
@@ -2430,7 +2431,10 @@ var AR_KNOB={
   smooth:0.35,       /* how fast the drawing follows the motion sensor: 1 = at once (jitter), 0.1 = slow and smooth */
   tapPx:24,          /* a tap picks the nearest line within 24 pixels of the finger */
   tapMovePx:8,       /* a finger that moves less than 8 pixels is a tap; more is a drag */
-  lineW:3            /* the width of a run line, pixels */
+  lineW:3,           /* the width of a run line, pixels */
+  far:0.6,           /* FAR LINES (Tanner, Nov 30 2026: "I really like thinning out far lines"). 0 = every line the same. 1 = the farthest lines have a fifth of the width and are half see-through. */
+  farNearM:250,      /* ...a line is "near" (full width) up to 250 m from you */
+  farFullM:4000      /* ...and as "far" as it gets from 4 km. Between the two, each doubling of the distance adds the same amount. */
 };
 var AR_COL={green:'#7BB800',blue:'#1E8FCB',black:'#241E2C',double:'#241E2C',unknown:'#8C8496',lift:'#FF4D9D',bootpack:'#F5E7C4',area:'#FBF6EC',closure:'#E5484D',oob:'#F5A524',pick:'#FFC53D',cream:'#FBF6EC',ink:'#241E2C'};
 var AR_CURV=(1-AR_KNOB.refraction)/(2*6371000);   /* metres of "drop" per metre of distance squared: Earth's curve, less the bending of light */
@@ -2486,7 +2490,8 @@ async function arBuildDem(){
 
 /* ---------------- 2. WHAT YOU CAN SEE FROM HERE ----------------
    P = where your eyes are: {lon, lat, z (metres above sea level), kx, ky (metres per degree east / north here)}. */
-function arPlace(D,lon,lat){ var g=arElev(D,lon,lat); if(g!==g)return null; return {lon:lon,lat:lat,z:g+AR_KNOB.eyeM,kx:111320*Math.cos(lat*Math.PI/180),ky:110574}; }
+function arPlace(D,lon,lat,eye){ var g=arElev(D,lon,lat); if(g!==g)return null; var h=(eye==null?AR_KNOB.eyeM:eye);   /* eye: the camera's height above the snow (the Tune panel's Height); none given = a person standing */
+  return {lon:lon,lat:lat,z:g+h,ground:g,eye:h,kx:111320*Math.cos(lat*Math.PI/180),ky:110574}; }
 /* arVisible() — walk the straight line from your eyes to the point; hidden as soon as the ground is above that line.
    "g - dt*dt*AR_CURV" lowers far ground by the Earth's curve, so the check works on a flat picture of the world. */
 function arVisible(D,P,lon,lat,z){
@@ -2512,7 +2517,7 @@ function arSkyline(D,P){
 function arLine(D,P,line){
   if(!line||line.length<2)return null; var n=line.length, pts=new Float32Array(n*3), vis=new Uint8Array(n), any=0;
   for(var i=0;i<n;i++){ var q=line[i], z=(q[2]!=null?q[2]:arElev(D,q[0],q[1])), dx=(q[0]-P.lon)*P.kx, dy=(q[1]-P.lat)*P.ky;
-    pts[i*3]=dx; pts[i*3+1]=dy; pts[i*3+2]=z+AR_KNOB.losLiftM-P.z-(dx*dx+dy*dy)*AR_CURV; vis[i]=arVisible(D,P,q[0],q[1],z)?1:0; any+=vis[i]; }
+    pts[i*3]=dx; pts[i*3+1]=dy; pts[i*3+2]=z+AR_KNOB.drawLiftM-P.z-(dx*dx+dy*dy)*AR_CURV; vis[i]=arVisible(D,P,q[0],q[1],z)?1:0; any+=vis[i]; }
   return any?{pts:pts,vis:vis,n:n,sx:new Float32Array(n),sy:new Float32Array(n)}:null;
 }
 
@@ -2532,6 +2537,8 @@ function arBasis(alpha,beta,gamma,screenDeg,yawDeg,pitchRad){
 /* arProject() — where a point (metres east, north, up from your eyes) lands on the screen. F = the focal length in
    pixels (bigger = the camera sees less). Returns null for a point behind the camera. */
 function arProject(B,F,cx,cy,x,y,z){ var zc=x*B.f[0]+y*B.f[1]+z*B.f[2]; if(zc<1)return null; return [cx+F*(x*B.r[0]+y*B.r[1]+z*B.r[2])/zc, cy-F*(x*B.u[0]+y*B.u[1]+z*B.u[2])/zc]; }
+/* arFarPart() — how "far" a point d metres away is: 0 at farNearM or nearer, 1 at farFullM or more */
+function arFarPart(d){ var K=AR_KNOB; return Math.max(0,Math.min(1,Math.log(d/K.farNearM)/Math.log(K.farFullM/K.farNearM))); }
 /* arFocalPx() — the focal length for a picture whose long side covers longPx pixels and fovDeg degrees */
 function arFocalPx(longPx,fovDeg){ return (longPx/2)/Math.tan(fovDeg*Math.PI/360); }
 /* arPick() — the drawn line nearest to a tap. lines[i].sx / .sy = the screen points of the last picture (NaN = not drawn). */
@@ -2556,7 +2563,7 @@ function arInit(){
   var b=document.createElement('button'); b.id='tr-ar'; b.textContent='Camera'; b.setAttribute('aria-label','Camera view: see the runs on the camera picture'); b.onclick=arOpen;
   tr.insertBefore(b,tr.firstChild); topBar();
 }
-var AR_CSS='#ar{position:fixed;inset:0;z-index:30;background:var(--pr-ink);color:var(--pr-cream);font-family:var(--pr-font-app);touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden}'
+var AR_CSS='#ar{position:fixed;inset:0;z-index:30;background:var(--pr-ink);color:var(--pr-cream);font-family:var(--pr-font-app);-webkit-user-select:none;user-select:none;overflow:hidden}'
  +'#ar video,#ar img,#ar canvas{position:absolute;left:0;top:0;width:100%;height:100%}#ar video,#ar img{object-fit:cover}'
  +'#ar-top,#ar-bot{position:absolute;left:0;right:0;z-index:2;background:var(--pr-ink);display:flex;flex-wrap:wrap;align-items:center;gap:8px}'
  +'#ar-top{top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px}#ar-bot{bottom:0;padding:8px 10px calc(env(safe-area-inset-bottom) + 10px)}'
@@ -2566,7 +2573,12 @@ var AR_CSS='#ar{position:fixed;inset:0;z-index:30;background:var(--pr-ink);color
  +'#ar-pop{position:absolute;left:10px;right:10px;z-index:3;display:none;justify-content:center;pointer-events:none}'
  +'#ar-pop>div{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;background:var(--pr-ink);color:var(--pr-cream);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 6px 6px 14px}'
  +'#ar-pop b{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ar-pop small{font-size:12px;white-space:nowrap}'
- +'#ar-popx{width:32px;height:32px;border-radius:50%;border:0;background:var(--pr-cream);color:var(--pr-ink);font-size:15px;font-weight:700;flex:0 0 auto;cursor:pointer}';
+ +'#ar-popx{width:32px;height:32px;border-radius:50%;border:0;background:var(--pr-cream);color:var(--pr-ink);font-size:15px;font-weight:700;flex:0 0 auto;cursor:pointer}'
+ +'#ar canvas{touch-action:none}'
+ +'#ar-tune{flex:1 1 100%;order:-1}.art{display:flex;align-items:center;gap:8px;margin:1px 0}.artl{flex:0 0 64px;font:600 12px var(--pr-font-app)}'
+ +'.art input[type=range]{flex:1 1 auto;min-width:0;height:30px;margin:0;accent-color:var(--pr-pink)}.artv{flex:0 0 54px;text-align:right;font:600 12px var(--pr-font-app);font-variant-numeric:tabular-nums}'
+ +'.arn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);font:700 16px var(--pr-font-app);flex:0 0 auto;cursor:pointer}.arn:active{opacity:.7}'
+ +'#ar-nums{flex:1 1 auto;min-width:0;font-size:11px;line-height:1.3;-webkit-user-select:text;user-select:text}';
 var AR_HINT='Drag: put the cream ridge line on the real ridge. Pinch: fit the size. Tap a line: its name.';
 function arSay(t){ if(AR&&AR.say){ AR.say.textContent=t||AR_HINT; arPopPos(); } }
 /* the name pop-up sits just above the bottom bar, however tall that bar is right now */
@@ -2578,29 +2590,32 @@ async function arOpen(){
   var motion=true; try{ if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){ motion=(await DeviceOrientationEvent.requestPermission())==='granted'; } }catch(e){ motion=false; }
   if(!$('ar-css')){ var st=document.createElement('style'); st.id='ar-css'; st.textContent=AR_CSS; document.head.appendChild(st); }
   var el=document.createElement('div'); el.id='ar';
+  /* &arat=<lat>,<lon> on the page's address: a fixed place to stand (for a photo from a known spot, such as a webcam on a roof) */
+  var at=null, atm=/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(Q.get('arat')||''); if(atm)at={lat:+atm[1],lon:+atm[2]};
   var zs=MAN.zones.filter(function(z){ return z.level!=='mountain'; }), lifts=MAN.lifts.filter(function(l){ return l.top&&(NAMES.lifts[l.ref_id]||{}).status!=='proposed'; }).map(function(l){ return {ref:l.ref_id,name:(NAMES.lifts[l.ref_id]||{}).name||l.name||'lift'}; }).sort(function(a,b){ return a.name.localeCompare(b.name); });
   el.innerHTML='<video playsinline muted autoplay></video><img alt="" style="display:none"><canvas></canvas>'
    +'<div id="ar-top"><button class="zx" id="ar-x" aria-label="Close the camera view">&#10005;</button>'
    +'<select id="ar-zone" aria-label="Area"><option value="">All areas</option>'+zs.map(function(z){ return '<option value="'+esc(z.id)+'">'+esc(zoneName(z.id))+'</option>'; }).join('')+'</select>'
-   +'<select id="ar-pos" aria-label="Where you stand"><option value="gps">My GPS position</option>'+lifts.map(function(l){ return '<option value="'+esc(l.ref)+'">Top of '+esc(l.name)+'</option>'; }).join('')+'</select></div>'
+   +'<select id="ar-pos" aria-label="Where you stand"><option value="gps">My GPS position</option>'+(at?'<option value="at">Place from the link</option>':'')+lifts.map(function(l){ return '<option value="'+esc(l.ref)+'">Top of '+esc(l.name)+'</option>'; }).join('')+'</select></div>'
    +'<div id="ar-pop"><div><b id="ar-nm"></b><small id="ar-sub"></small><button id="ar-popx" aria-label="Clear the selection">&#10005;</button></div></div>'
-   +'<div id="ar-bot"><button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
+   +'<div id="ar-bot">'+arTuneHtml()+'<button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><button class="arb" id="ar-tn">Tune</button><input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
   document.body.appendChild(el);
   var fov=AR_KNOB.fovLongDeg; try{ var sv=parseFloat(localStorage.getItem('pr-ar-fov')); if(sv>20&&sv<120)fov=sv; }catch(e){}
   AR={el:el,video:el.querySelector('video'),img:el.querySelector('img'),cv:el.querySelector('canvas'),say:$('ar-say'),media:'none',motion:motion,
-      sens:null,yaw0:null,yaw:0,pitch:0,fov:fov,frozen:null,zone:ZONE||'',posMode:'gps',P:null,lines:null,sky:null,sel:null,selSet:{},fs:null,us:null,ptr:{},W:0,H:0,dpr:1};
+      sens:null,yaw0:null,yaw:0,pitch:0,fov:fov,eye:AR_KNOB.eyeM,at:at,tune:false,frozen:null,zone:ZONE||'',posMode:'gps',P:null,lines:null,sky:null,sel:null,selSet:{},fs:null,us:null,ptr:{},W:0,H:0,dpr:1};
   AR.g=AR.cv.getContext('2d'); $('ar-zone').value=AR.zone; if($('ar-zone').value!==AR.zone){ AR.zone=''; $('ar-zone').value=''; }
   $('ar-x').onclick=arClose; $('ar-popx').onclick=function(){ arSelect(null); };
   $('ar-zone').onchange=function(){ AR.zone=this.value; arZoneMark(); };
   $('ar-pos').onchange=function(){ arPosPick(this.value); };
   $('ar-fz').onclick=arFreeze; $('ar-ph').onclick=function(){ $('ar-file').click(); }; $('ar-file').onchange=arPhoto;
   $('ar-rs').onclick=function(){ AR.yaw=0; AR.pitch=0; arFaceHill(); arSay(); };
+  $('ar-tn').onclick=arTuneToggle; arTuneWire();
   arSize(); AR.onSize=function(){ arSize(); }; window.addEventListener('resize',AR.onSize);
   arPointers(); arSensors(); arCamera(); arSay('Reading the ground…');
   AR.raf=requestAnimationFrame(arFrame);
   try{ await arBuildDem(); }catch(e){ arSay('This hill file has no ground data for the camera view.'); return; }
   if(!AR)return;
-  arSay(); arPosPick('gps');
+  arSay(); arPosPick(AR.at?'at':'gps');
 }
 function arClose(){
   if(!AR)return; var A=AR; AR=null; cancelAnimationFrame(A.raf);
@@ -2617,7 +2632,7 @@ async function arCamera(){
     var s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
     if(!AR){ s.getTracks().forEach(function(t){ t.stop(); }); return; }
     AR.stream=s; AR.video.srcObject=s; try{ await AR.video.play(); }catch(e){} if(AR&&AR.media!=='photo')AR.media='video';
-  }catch(e){ if(AR){ AR.media=AR.media==='photo'?'photo':'none'; arSay('No camera on this device. Tap Photo to use a picture, then drag to turn.'); } }
+  }catch(e){ if(AR&&AR.media!=='photo'){ AR.media='none'; arSay('No camera on this device. Tap Photo to use a picture, then drag to turn.'); } }   /* with a photo already up, say nothing: the photo is the picture */
 }
 function arPhoto(){ var f=this.files&&this.files[0]; if(!f||!AR)return; if(AR.photoUrl)URL.revokeObjectURL(AR.photoUrl);
   AR.photoUrl=URL.createObjectURL(f); AR.img.src=AR.photoUrl; AR.img.style.display=''; AR.video.style.display='none'; AR.media='photo'; AR.frozen=null; AR.yaw=0; AR.pitch=0; arFaceHill();
@@ -2649,6 +2664,7 @@ function arFaceHill(){ var A=AR; if(!A||!A.P)return; var an=arAngles(); if(!an.f
 
 /* ---- where you stand ---- */
 function arPosPick(v){ var A=AR; if(!A||!AR_DEM)return; A.posMode=v; $('ar-pos').value=v;
+  if(v==='at'){ if(A.at)arSetPos(A.at.lon,A.at.lat); return; }                                   /* the place from the page's address (&arat=) */
   if(v!=='gps'){ var l=MAN.lifts.filter(function(x){ return x.ref_id===v; })[0]; if(l&&l.top)arSetPos(l.top[0],l.top[1]); return; }
   if(A.gps&&arPlace(AR_DEM,A.gps.lon,A.gps.lat)){ arSetPos(A.gps.lon,A.gps.lat); return; }
   if(!navigator.geolocation){ arSay('No GPS on this device. Pick "Top of" a lift at the top right.'); return; }
@@ -2660,13 +2676,13 @@ function arPosPick(v){ var A=AR; if(!A||!AR_DEM)return; A.posMode=v; $('ar-pos')
     function(){ if(AR&&A.posMode==='gps')arSay('No GPS position. Pick "Top of" a lift at the top right.'); },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
 /* arSetPos() — you stand HERE: work out, one time, which points of which lines the ground lets you see */
-function arSetPos(lon,lat){ var A=AR, D=AR_DEM, P=arPlace(D,lon,lat); if(!P){ arSay('That place is off this hill\'s map.'); return; }
+function arSetPos(lon,lat,keep){ var A=AR, D=AR_DEM, P=arPlace(D,lon,lat,A.eye); if(!P){ arSay('That place is off this hill\'s map.'); return; }
   A.P=P; var L=[];
   function add(ref,kind,zones,col,line){ var o=arLine(D,P,line); if(!o)return; o.ref=ref; o.kind=kind; o.zones=zones||[]; o.col=col; L.push(o); }
   MAN.runs.forEach(function(r){ if(LINK_HIDDEN.indexOf(r.ref_id)>=0||isCentreline(r.ref_id))return; add(r.ref_id,'run',r.zones||[(NAMES.runs[r.ref_id]||{}).zone],AR_COL[r.difficulty]||AR_COL.unknown,GEOM.runs[r.ref_id]); });
   MAN.lifts.forEach(function(l){ var n=NAMES.lifts[l.ref_id]||{}; if(n.status==='proposed')return; var boot=/bootpack/.test(l.liftType||n.type||''); add(l.ref_id,'lift',[l.zone],boot?AR_COL.bootpack:AR_COL.lift,(GEOM.lifts||{})[l.ref_id]); });
   (MAN.areas||[]).forEach(function(a){ if(a.kind==='zone')return; var ring=(GEOM.areas||{})[a.id]; if(!ring)return; add('area:'+a.id,'area',[a.zone||a.parent],AR_COL[a.kind]||AR_COL.area,ring.concat([ring[0]])); });
-  A.lines=L; A.sky=arSkyline(D,P); A.fs=null; arZoneMark(); arFaceHill();
+  A.lines=L; A.sky=arSkyline(D,P); A.fs=null; arZoneMark(); if(!keep)arFaceHill();   /* keep: only the height changed, so the view stays where it is */
   var seen=L.filter(function(x){ return !x.off; }).length; arSay(seen?'':'No run or lift of this area can be seen from here.');
 }
 function arZoneMark(){ var A=AR; if(!A.lines)return; A.lines.forEach(function(L){ L.off=!!A.zone&&L.zones.indexOf(A.zone)<0; }); if(A.sel&&!A.lines.some(function(L){ return !L.off&&A.selSet[L.ref]; }))arSelect(null); }
@@ -2719,19 +2735,62 @@ function arDraw(){ var A=AR, g=A.g, W=A.W, H=A.H; g.setTransform(A.dpr,0,0,A.dpr
       if(!q||Math.abs(q[0]-cx)>lim||Math.abs(q[1]-cy)>lim){ pen=false; continue; } if(pen)sp.lineTo(q[0],q[1]); else sp.moveTo(q[0],q[1]); pen=true; }
     g.setLineDash([]); g.strokeStyle=AR_COL.ink; g.lineWidth=3.5; g.stroke(sp); g.setLineDash([7,6]); g.strokeStyle=AR_COL.cream; g.lineWidth=1.75; g.stroke(sp); g.setLineDash([]); }
   /* the lines: every seen point to the screen; a hidden point or one behind the camera breaks the line */
-  var anySel=!!A.sel, paths=[];
-  for(var m=0;m<A.lines.length;m++){ var L=A.lines[m], p=L.pts, path=null, on=false;
+  /* FAR LINES: one stroke has one width, so a line is cut where its "far" step changes (7 steps, near to far).
+     paths = [the line, one piece of it, how far that piece is (0 to 1)]. */
+  var anySel=!!A.sel, paths=[], far=AR_KNOB.far||0, NB=6;
+  for(var m=0;m<A.lines.length;m++){ var L=A.lines[m], p=L.pts, path=null, on=false, band=-1, px=0, py=0;
     for(var v=0;v<L.n;v++){ var q2=(!L.off&&L.vis[v])?arProject(B,F,cx,cy,p[v*3],p[v*3+1],p[v*3+2]):null;
       if(!q2||Math.abs(q2[0]-cx)>lim||Math.abs(q2[1]-cy)>lim){ L.sx[v]=NaN; L.sy[v]=NaN; on=false; continue; }
-      L.sx[v]=q2[0]; L.sy[v]=q2[1]; if(!path)path=new Path2D(); if(on)path.lineTo(q2[0],q2[1]); else path.moveTo(q2[0],q2[1]); on=true; }
-    if(path)paths.push([L,path]); }
-  function stroke(sel){ paths.forEach(function(x){ var L=x[0], isSel=!!A.selSet[L.ref]; if(isSel!==sel)return; var w=L.kind==='run'?AR_KNOB.lineW:AR_KNOB.lineW-0.5, light=(L.col===AR_COL.area||L.col===AR_COL.bootpack);
-    g.globalAlpha=(anySel&&!sel)?0.4:1; g.strokeStyle=sel?AR_COL.pick:(light?AR_COL.ink:AR_COL.cream); g.lineWidth=w+(sel?6:2.5); g.stroke(x[1]); g.strokeStyle=L.col; g.lineWidth=w; g.stroke(x[1]); }); g.globalAlpha=1; }
+      L.sx[v]=q2[0]; L.sy[v]=q2[1]; var b=far?Math.round(NB*arFarPart(Math.sqrt(p[v*3]*p[v*3]+p[v*3+1]*p[v*3+1]))):0;
+      if(on&&b===band)path.lineTo(q2[0],q2[1]);
+      else{ path=new Path2D(); paths.push([L,path,b/NB]); if(on){ path.moveTo(px,py); path.lineTo(q2[0],q2[1]); } else path.moveTo(q2[0],q2[1]); band=b; }      /* a new piece starts where the last one ended */
+      on=true; px=q2[0]; py=q2[1]; } }
+  function stroke(sel){ paths.forEach(function(x){ var L=x[0], isSel=!!A.selSet[L.ref]; if(isSel!==sel)return; var f=sel?0:x[2]*far, w=Math.max(0.7,(L.kind==='run'?AR_KNOB.lineW:AR_KNOB.lineW-0.5)*(1-0.8*f)), light=(L.col===AR_COL.area||L.col===AR_COL.bootpack);
+    g.globalAlpha=((anySel&&!sel)?0.4:1)*(1-0.5*f); g.strokeStyle=sel?AR_COL.pick:(light?AR_COL.ink:AR_COL.cream); g.lineWidth=w+(sel?6:2.5)*(1-0.75*f); g.stroke(x[1]); g.strokeStyle=L.col; g.lineWidth=w; g.stroke(x[1]); }); g.globalAlpha=1; }
   stroke(false); stroke(true);   /* the picked run last, so it is on top */
+  if(A.tune&&(A.tick=(A.tick||0)+1)%6===0)arTuneSync();   /* the Tune panel's numbers follow a drag, a pinch and the motion sensor */
+}
+
+/* ---------------- 5. THE TUNE PANEL (Nov 30 2026) ----------------
+   Tanner: "you can make a tool with pinch, angle, direction, height ... so I can align it for you".
+   The "Tune" button opens four sliders. They set the same numbers that a finger sets, plus one that a finger cannot:
+     Direction  where the middle of the picture points, in compass degrees (0 north, 90 east)      = a drag left / right
+     Tilt       how far the middle of the picture looks above (+) or below (-) level                = a drag up / down
+     Size       how wide the camera sees, in degrees across the long side of the picture            = a pinch
+     Height     how high the camera is above the snow, in metres (1.7 = a person standing; more on a chair, a deck, a roof)
+   The - and + buttons move one small step. "Copy" puts all the numbers on the clipboard as one line of text.
+   Height changes WHAT can be seen, so the page works the lines out again (arSetPos with keep = true: the view stays).
+   A fixed place to stand, for a photo from a known spot: add &arat=<lat>,<lon> to the page's address. */
+var AR_TUNE=[   /* name in the code, word on the screen, lowest, highest, one slider step, one step of the - and + buttons */
+  ['dir','Direction',0,360,0.1,0.2], ['tilt','Tilt',-45,45,0.1,0.2], ['fov','Size',25,110,0.5,0.5], ['eye','Height',0,40,0.1,0.5]];
+function arTuneHtml(){ return '<div id="ar-tune" style="display:none">'+AR_TUNE.map(function(t){ return '<div class="art"><span class="artl">'+t[1]+'</span><button class="arn" data-k="'+t[0]+'" data-d="-'+t[5]+'" aria-label="'+t[1]+': less">&minus;</button><input type="range" id="ar-t-'+t[0]+'" data-k="'+t[0]+'" min="'+t[2]+'" max="'+t[3]+'" step="'+t[4]+'" aria-label="'+t[1]+'"><button class="arn" data-k="'+t[0]+'" data-d="'+t[5]+'" aria-label="'+t[1]+': more">+</button><span class="artv" id="ar-v-'+t[0]+'"></span></div>'; }).join('')
+  +'<div class="art"><span id="ar-nums"></span><button class="arb" id="ar-copy">Copy</button></div></div>'; }
+/* where the camera points right now, with no smoothing (the sliders must read the exact numbers) */
+function arBasisNow(){ var A=AR, an=arAngles(); return arBasis(an.a,an.b,an.g,an.s,an.y0+A.yaw,A.pitch); }
+function arTuneNow(){ var A=AR, B=arBasisNow(); return {dir:(Math.atan2(B.f[0],B.f[1])*180/Math.PI+360)%360, tilt:Math.asin(Math.max(-1,Math.min(1,B.f[2])))*180/Math.PI, fov:A.fov, eye:A.eye}; }
+/* arTuneSet() - one slider moved. Direction and Tilt change the same two numbers as a drag (yaw, pitch). */
+function arTuneSet(k,v){ var A=AR, now=arTuneNow(), t=AR_TUNE.filter(function(x){ return x[0]===k; })[0]; if(!A||!t||v!==v)return;
+  if(k==='dir'){ v=((v%360)+360)%360; var d=v-now.dir; if(d>180)d-=360; if(d<-180)d+=360; A.yaw-=d; A.fs=null; return; }   /* yaw counts the other way round from a compass */
+  v=Math.max(t[2],Math.min(t[3],v));
+  if(k==='tilt'){ A.pitch+=(v-now.tilt)*Math.PI/180; A.fs=null; }
+  else if(k==='fov'){ A.fov=v; try{ localStorage.setItem('pr-ar-fov',v.toFixed(1)); }catch(e){} }
+  else if(k==='eye'){ A.eye=v; clearTimeout(A.eyeT); A.eyeT=setTimeout(function(){ if(AR&&AR.P)arSetPos(AR.P.lon,AR.P.lat,true); },60); }   /* a short wait: a moving slider sends many values */
+}
+function arTuneText(now){ var A=AR; return 'Direction '+now.dir.toFixed(1)+' · Tilt '+now.tilt.toFixed(1)+' · Size '+now.fov.toFixed(1)+' · Height '+now.eye.toFixed(1)+' m'+(A.P?' · Place '+A.P.lat.toFixed(5)+', '+A.P.lon.toFixed(5):''); }
+/* arTuneSync() - the sliders and their numbers show what is true now (a drag or a pinch moves them too) */
+function arTuneSync(){ var A=AR; if(!A||!A.tune)return; var now=arTuneNow();
+  var txt={dir:now.dir.toFixed(1)+'°', tilt:(now.tilt<0?'−':'+')+Math.abs(now.tilt).toFixed(1)+'°', fov:now.fov.toFixed(1)+'°', eye:now.eye.toFixed(1)+' m'};
+  AR_TUNE.forEach(function(t){ var k=t[0]; $('ar-t-'+k).value=now[k]; $('ar-v-'+k).textContent=txt[k]; });
+  $('ar-nums').textContent=arTuneText(now); }
+function arTuneToggle(){ var A=AR; A.tune=!A.tune; $('ar-tune').style.display=A.tune?'':'none'; $('ar-tn').classList.toggle('on',A.tune); arTuneSync(); arPopPos(); }
+function arTuneWire(){ var box=$('ar-tune');
+  box.addEventListener('input',function(e){ var k=e.target&&e.target.dataset&&e.target.dataset.k; if(k&&e.target.type==='range'){ arTuneSet(k,parseFloat(e.target.value)); arTuneSync(); } });
+  box.addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('.arn'):null; if(!b)return; var k=b.dataset.k; arTuneSet(k,arTuneNow()[k]+parseFloat(b.dataset.d)); arTuneSync(); });
+  $('ar-copy').onclick=function(){ var t=arTuneText(arTuneNow()); try{ navigator.clipboard.writeText(t).then(function(){ arSay('Copied: '+t); },function(){ arSay('Copy did not work here. The numbers: '+t); }); }catch(e){ arSay('Copy did not work here. The numbers: '+t); } };
 }
 
 /* for the maths test (node _work/tests/test_ar_math.js): the page itself never uses this line */
-if(typeof module!=='undefined'&&module.exports)module.exports={AR_KNOB:AR_KNOB,arLon2x:arLon2x,arLat2y:arLat2y,arDemAssemble:arDemAssemble,arElev:arElev,arPlace:arPlace,arVisible:arVisible,arSkyline:arSkyline,arLine:arLine,arBasis:arBasis,arProject:arProject,arFocalPx:arFocalPx,arPick:arPick};
+if(typeof module!=='undefined'&&module.exports)module.exports={AR_KNOB:AR_KNOB,arLon2x:arLon2x,arLat2y:arLat2y,arDemAssemble:arDemAssemble,arElev:arElev,arPlace:arPlace,arVisible:arVisible,arSkyline:arSkyline,arLine:arLine,arBasis:arBasis,arProject:arProject,arFocalPx:arFocalPx,arFarPart:arFarPart,arPick:arPick};
 
 boot();
 </script>
