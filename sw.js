@@ -33,8 +33,9 @@ const DATA = 'powder-data';
 // Every file here must exist on the site: addAll() is all-or-nothing, so one missing file = the new worker never installs.
 // gnar-score.js is needed to draw Home (since Sep 10); gnar.html + gnar-data.js are the game page; 3d.html is the
 // terrain drawer's default view (1.3 MB) — without it here a phone that never opened 3D with signal has no 3D offline.
+// n69.js (Dec 1 2026) is the "69" show; index.html and gnar.html load it. CACHE did not change for it.
 const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './icon-512.png', './icon-180.png', './fonts/space-grotesk-latin-400-normal.woff2', './fonts/space-grotesk-latin-500-normal.woff2', './fonts/space-grotesk-latin-600-normal.woff2', './fonts/space-grotesk-latin-700-normal.woff2', './fonts/righteous-latin-400-normal.woff2',
-  './gnar.html', './gnar-score.js', './gnar-data.js', './3d.html'];
+  './gnar.html', './gnar-score.js', './gnar-data.js', './3d.html', './n69.js'];
 const MAP_WAIT_MS = 8000;   // how long a phone waits for a changed map before it shows the old copy instead
 
 const abs = p => new URL(p, self.location.href).href;   // './x' → https://…/x, the way addAll() stores it

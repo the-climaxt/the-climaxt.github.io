@@ -33,6 +33,9 @@
   - Since Sep 24 2026 every request to the sheet script carries the crew token k (gnarCrewToken in
     gnar-score.js). A "locked" answer keeps the phone's copy and shows "tell Tanner".
   - A "ski day" runs 3 am to 3 am, so a claim logged at 12:30 am after the meeting lands on the right day.
+  - Admin (Dec 1 2026): with the app's admin switch on (More tab, five taps on the version line), this phone's
+    Log shows every entry, votes and Super Bowl picks too, and each one has a Reverse button (the Log part of the script).
+  - n69.js (Dec 1 2026) is the "69" show: a tap on a 69 that stands alone plays it. See that file.
 
   CHANGING THE GAME
   Every item lives in the ITEMS list below (code, group, name, detail, points, how often). Where it shows on
@@ -176,6 +179,7 @@ table.rl td.p.neg{color:var(--pr-danger-text)}
 
 <script src="gnar-score.js"></script>
 <script src="gnar-data.js"></script>
+<script src="n69.js"></script>
 <script>
 /* =====================================================================================
    1. THE GAME — every item, in one list. Edit numbers here.
@@ -458,6 +462,9 @@ var normClaim=gnarNorm;   /* gnar-score.js */
       Votes: per ski day, each voter's LAST vote counts; most votes wins the award; a tie pays all.
    ===================================================================================== */
 var isMeta=gnarIsMeta, voteAwards=gnarVoteAwards;   /* the maths live in gnar-score.js, shared with the Home card */
+/* guard (Dec 1 2026): an old saved copy of gnar-score.js has no gnarLiveMeta / gnarFixOfMeta. Then nothing is left out. */
+if(typeof gnarLiveMeta!=='function'){ window.gnarLiveMeta=function(cl){ return cl; }; }
+if(typeof gnarFixOfMeta!=='function'){ window.gnarFixOfMeta=function(){ return false; }; }
 function scores(){ return gnarScores(allClaims(),PLAYERS,skiDay(),byCode); }
 /* how often can this item be claimed? used to grey out rows already used up */
 function usedUp(it,who){
@@ -546,6 +553,8 @@ function renderTabs(){ var t=[['board','Board','huck'],['claim','Claim','checkli
 /* ---- Board ---- */
 function vBoard(){
   var sc=scores(), day=skiDay(), di=dayInfo(day), cl=allClaims();
+  var byId={}; cl.forEach(function(c){ byId[c.id]=c; });
+  var live=gnarLiveMeta(cl);   /* without the votes, picks and results that were reversed (admin undo) */
   var order=PLAYERS.slice().sort(function(a,b){ return sc[b].total-sc[a].total; });
   var h='<div class="card"><h2>'+ic('huck',13)+' GNAR Factor</h2>';
   order.forEach(function(p,i){ var s=sc[p], tie=i>0&&sc[order[i-1]].total===s.total;
@@ -554,15 +563,15 @@ function vBoard(){
   if(!cl.length) h+='<div class="sm muted" style="margin-top:6px">Nothing on the board yet. First chair is Feb 6. Don’t be the guy we wait for.</div>';
   h+='</div>';
   /* today */
-  var tc=cl.filter(function(c){ return c.day===day&&!isMeta(c); }).sort(function(a,b){ return b.ts-a.ts; });
+  var tc=cl.filter(function(c){ return c.day===day&&!isMeta(c)&&!gnarFixOfMeta(c,byId); }).sort(function(a,b){ return b.ts-a.ts; });
   h+='<div class="card snow"><h2>'+ic('snowflake',13)+' '+esc(fmtDay(day))+(di?' · '+esc(di.title):'')+'</h2>';
   if(!tc.length) h+='<div class="sm t2">No claims yet today.'+(di&&di.rid?' Today’s hill: '+esc(resortName(di.rid))+'.':'')+'</div>';
   else tc.slice(0,8).forEach(function(c){ var it=byCode(c.item); h+='<div class="between" style="padding:4px 0"><div class="sm"><b>'+esc(c.who)+'</b> · '+esc(it?it.n:c.item)+(c.queued?' <span class="pill q">not uploaded yet</span>':'')+'</div><div class="b" style="'+(c.pts<0?'color:var(--pr-danger-text)':'')+'">'+fmtPts(c.pts)+'</div></div>'; });
   if(tc.length>8) h+='<div class="xs t2" style="margin-top:4px">+'+(tc.length-8)+' more in the log</div>';
   h+='</div>';
   /* votes */
-  h+=voteCard(cl,day);
-  h+=propCard(cl);
+  h+=voteCard(live,day);
+  h+=propCard(live);
   return h;
 }
 function myVote(cl,day,kind){ var v=null; cl.forEach(function(c){ if(c.item==='VOTE-'+kind&&c.day===day&&c.who===ME&&(!v||c.ts>v.ts))v=c; }); return v?v.target:''; }
@@ -665,16 +674,42 @@ function submitClaim(){ var it=FORM.it, parts=[];
   addClaim(c); closeSheet(); toast((c.who===ME?'Logged ':'Logged on '+c.who+' ')+fmtPts(c.pts)+(online()?'':' — it uploads when there’s signal')); render(); }
 
 /* ---- Log ---- */
-function vLog(){ var all=allClaims(), fx=fixIndex(all), cl=all.filter(function(c){ return !isMeta(c); }).sort(function(a,b){ return b.ts-a.ts; });
-  if(!cl.length) return '<div class="card"><div class="sm muted">Empty. For now.</div></div>';
-  var h='', last='';
-  cl.forEach(function(c){ if(c.day!==last){ last=c.day; var di=dayInfo(c.day); h+=(h?'</div>':'')+'<div class="card"><h2>'+esc(fmtDay(c.day))+(di?' · '+esc(di.title):'')+'</h2>'; }
-    var it=byCode(c.item), nm=it?it.n:(c.item==='FIX'?'Reversal':c.item);
-    var meta=[c.by&&c.by!==c.who?'logged by '+c.by:'',c.witness?'witness '+c.witness:'',c.parts?c.parts.split('+').map(function(p){ var x=byCode(p); return x?x.n:p; }).join(', '):'',c.note||''].filter(Boolean).join(' · ');
-    /* Reverse: your own sent claims (a reversal too), once — it goes away as soon as a reversal exists */
+/* ADMIN (Dec 1 2026; Tanner: "When I enter admin mode in the app I need to be able to undo gnar points").
+   The switch is the app's own: More tab, five taps on the version line (the phone's storage note 'admin');
+   "Lock admin" on the More tab turns it off. With admin on, this phone's Log shows EVERY entry (votes, Super Bowl
+   picks and results too) and each sent entry has a Reverse button, whoever logged it.
+   A reversal is one more row (item FIX, target = the entry's id). Nothing is deleted, and a second Reverse on the
+   reversal puts the entry back. For a vote, a pick or a result the FIX row has 0 points, and gnar-score.js stops
+   counting that entry (gnarLiveMeta).
+   The crew's Log does not change: no votes, no picks, no reversal of one. A reversed entry shows the tag "reversed",
+   and a reversal by admin never names admin (Tanner: the crew sees "Reversed" only).
+   Know this: the rule is in this page, not in the Google sheet. The sheet takes a row from any phone with the trip
+   password. */
+function adminOn(){ try{ return localStorage.getItem('admin')==='1'; }catch(e){ return false; } }
+/* a plain name for a vote, a pick or a result. The admin Log and the "Reverse ...?" question use it. */
+function metaName(c){ var m=/^(VOTE|PICK|RES)-(.+)$/.exec(c.item||''); if(!m)return c.item;
+  if(m[1]==='VOTE')return 'Vote, '+(m[2]==='LOTD'?'line of the day':m[2]==='COTD'?'crash of the day':m[2])+': '+(c.target||'nobody');
+  var p=PROPS.filter(function(x){ return x.c===m[2]; })[0];
+  return (m[1]==='PICK'?'Pick, ':'Result, ')+(p?p.n:m[2])+': '+(c.target||'nobody'); }
+function vLog(){ var adm=adminOn(), all=allClaims(), fx=fixIndex(all), byId={}; all.forEach(function(c){ byId[c.id]=c; });
+  /* the crew: no votes, picks or results, and no reversal of one. Admin: every row. */
+  var cl=all.filter(function(c){ return adm||!(isMeta(c)||gnarFixOfMeta(c,byId)); }).sort(function(a,b){ return b.ts-a.ts; });
+  var h=adm?'<div class="card warncard"><div class="sm"><b>Admin is on.</b> Reverse works on every entry. Votes and picks show on this phone only.</div></div>':'';
+  if(!cl.length) return h+'<div class="card"><div class="sm muted">Empty. For now.</div></div>';
+  var last='', open=false;
+  cl.forEach(function(c){ if(c.day!==last){ last=c.day; var di=dayInfo(c.day); h+=(open?'</div>':'')+'<div class="card"><h2>'+esc(fmtDay(c.day))+(di?' · '+esc(di.title):'')+'</h2>'; open=true; }
+    var it=byCode(c.item), mt=isMeta(c), nm=it?it.n:(c.item==='FIX'?'Reversal':(mt?metaName(c):c.item));
+    /* "logged by" on a reversal only when the same person logged the original. A reversal by admin names nobody. */
+    var orig=c.item==='FIX'?byId[c.target]:null, showBy=c.by&&c.by!==c.who&&(c.item!=='FIX'||(orig&&orig.by===c.by));
+    var meta=[showBy?'logged by '+c.by:'',c.witness?'witness '+c.witness:'',c.parts?c.parts.split('+').map(function(p){ var x=byCode(p); return x?x.n:p; }).join(', '):'',c.note||''].filter(Boolean).join(' · ');
+    /* Reverse: your own sent claims (a reversal too), once - it goes away as soon as a reversal exists.
+       Admin: every sent entry, once. A vote, a pick or a result has 0 points and can still be reversed. */
+    var can=!c.queued&&!fx[c.id]&&(adm?(c.pts!==0||mt||c.item==='FIX'):(c.by===ME&&c.pts!==0));
     var act=c.queued&&c.by===ME?'<div class="act" onclick="dropQueued(\''+jsq(c.id)+'\')">Delete</div>'
-      :(!c.queued&&c.by===ME&&c.pts!==0&&!fx[c.id]?'<div class="act" onclick="reverse(\''+jsq(c.id)+'\')">Reverse</div>':'');
-    h+='<div class="lg"><div class="p'+(c.pts<0?' neg':'')+'">'+fmtPts(c.pts)+'</div><div class="d"><b>'+esc(c.who)+'</b> · '+esc(nm)+(c.queued?' <span class="pill q">not uploaded yet</span>':'')+(fx[c.id]?' <span class="pill gray">reversed</span>':'')+(meta?'<small>'+esc(meta)+'</small>':'')+'</div>'+act+'</div>';
+      :(can?'<div class="act" onclick="reverse(\''+jsq(c.id)+'\')">Reverse</div>':'');
+    /* the tag "reversed" shows only while the entry does not count. An entry that was put back (its reversal was
+       reversed) counts again, so it has no tag; the reversal that was undone has the tag instead. */
+    h+='<div class="lg"><div class="p'+(c.pts<0?' neg':'')+'">'+fmtPts(c.pts)+'</div><div class="d"><b>'+esc(c.who)+'</b> · '+esc(nm)+(c.queued?' <span class="pill q">not uploaded yet</span>':'')+(!standing(c,fx)?' <span class="pill gray">reversed</span>':'')+(meta?'<small>'+esc(meta)+'</small>':'')+'</div>'+act+'</div>';
   });
   return h+'</div>';
 }
@@ -688,11 +723,12 @@ function standing(c,fx,depth){ depth=depth||0; var r=fx[c.id]; if(!r||depth>20)r
    One reversal per claim: a second tap (or a reversal that arrived from another phone meanwhile) is ignored. */
 function reverse(id){ var c=allClaims().filter(function(x){ return x.id===id; })[0]; if(!c)return;
   if(fixIndex(allClaims())[id]){ toast('Already reversed'); render(); return; }
-  var what=c.item==='FIX'?'this reversal':fmtPts(c.pts)+' for '+c.who;
+  var mt=isMeta(c);   /* a vote, a pick or a result (admin only: the crew's Log does not show them) */
+  var what=c.item==='FIX'?'this reversal':mt?'this '+(/^VOTE-/.test(c.item)?'vote':/^PICK-/.test(c.item)?'pick':'result')+' by '+c.who:fmtPts(c.pts)+' for '+c.who;
   if(!confirm('Reverse '+what+'? Adds a mirror claim; the original stays in the log.'))return;
   if(fixIndex(allClaims())[id]){ toast('Already reversed'); render(); return; }   /* checked again: the dialog can sit open while a sync lands */
   var it=byCode(c.item);
-  addClaim({who:c.who,item:'FIX',pts:-c.pts,witness:'',note:c.item==='FIX'?'undoes a reversal':'reverses '+(it?it.n:c.item),parts:'',target:c.id}); toast('Reversed'); render(); }
+  addClaim({who:c.who,item:'FIX',pts:c.pts?-c.pts:0,witness:'',note:(c.item==='FIX'?'undoes a reversal':'reverses '+(it?it.n:mt?metaName(c):c.item)).slice(0,140),parts:'',target:c.id}); toast('Reversed'); render(); }
 
 /* ---- Rules ---- */
 function vRules(){

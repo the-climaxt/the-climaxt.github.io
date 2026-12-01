@@ -12,6 +12,8 @@
    - gnarFetch(runsUrl, cb, k) — refresh the cache from the sheet (network), then call back
    - gnarCrewToken(dataKey), gnarWithK(url, k) — the crew token every request to the sheet script carries
    - gnarOneFix(claims)     — keeps one reversal per claim (the first)
+   - gnarLiveMeta(claims), gnarDead(claims), gnarFixOfMeta(claim, byId) - admin undo (Dec 1 2026): a vote, a pick
+     or a result that was reversed is left out before the awards are worked out
 
    The game page adds the item list (ITEMS) on top of this; index.html only needs totals. */
 
@@ -97,6 +99,35 @@ function gnarOneFix(list) {
   return out;
 }
 
+/* ---- Reversed votes, picks and results (admin undo, Dec 1 2026) ----
+   A reversal is a row with item FIX and target = the id of the row it reverses. For a claim with points the FIX row
+   carries the opposite points, so the sum takes care of it. A vote, a Super Bowl pick or a result has NO points of
+   its own: it only decides who gets an award. So a reversed one must be left out before the awards are worked out.
+   - gnarDead(claims)        {id: true} for every row whose reversal stands. A reversal of the reversal puts the row
+                             back (the same rule as "standing" in gnar.html's Log).
+   - gnarLiveMeta(claims)    the list without the votes, picks and results that are reversed. Rows with points stay.
+                             What follows: the voter's vote before the reversed one counts again; a rider whose pick
+                             was reversed can pick again; the result before a reversed result counts again.
+   - gnarFixOfMeta(c, byId)  true when row c is a reversal (or a reversal of a reversal ...) of a vote, a pick or a
+                             result. The crew's Log and Board leave such rows out; only admin's Log shows them.
+                             byId = {id: row} for the whole list. */
+function gnarDead(cl) {
+  var fx = {}, dead = {};
+  cl.forEach(function (c) { if (c.item === 'FIX' && c.target && !fx[c.target]) fx[c.target] = c; });
+  function standing(c, depth) { var r = fx[c.id]; if (!r || depth > 20) return true; return !standing(r, depth + 1); }
+  cl.forEach(function (c) { if (!standing(c, 0)) dead[c.id] = true; });
+  return dead;
+}
+function gnarLiveMeta(cl) {
+  var dead = null;
+  return cl.filter(function (c) { if (!gnarIsMeta(c)) return true; dead = dead || gnarDead(cl); return !dead[c.id]; });
+}
+function gnarFixOfMeta(c, byId) {
+  var n = 0;
+  while (c && c.item === 'FIX' && n < 20) { c = byId[c.target]; n++; }
+  return n > 0 && !!c && gnarIsMeta(c);
+}
+
 /* refresh the cache from the sheet; cb(ok) either way. Never throws.
    k (optional): the crew token, or a Promise of it. Left out → worked out from the page's own trip data
    (the global D, which index.html and gnar.html both have), so older callers keep working and still
@@ -111,6 +142,7 @@ function gnarFetch(runsUrl, cb, k) {
 }
 
 function gnarVoteAwards(claims) {
+  claims = gnarLiveMeta(claims);   // a vote that was reversed does not count
   var byDay = {};
   claims.forEach(function (c) {
     if (c.item !== 'VOTE-LOTD' && c.item !== 'VOTE-COTD') return;
@@ -129,11 +161,11 @@ function gnarVoteAwards(claims) {
 
 function gnarPropPicks(cl, code) {
   var first = {};
-  cl.filter(function (c) { return c.item === 'PICK-' + code; }).sort(function (a, b) { return a.ts - b.ts; })
+  gnarLiveMeta(cl).filter(function (c) { return c.item === 'PICK-' + code; }).sort(function (a, b) { return a.ts - b.ts; })
     .forEach(function (c) { if (!first[c.who]) first[c.who] = c; });
   return first;
 }
-function gnarPropResult(cl, code) { var r = null; cl.forEach(function (c) { if (c.item === 'RES-' + code && (!r || c.ts > r.ts)) r = c; }); return r; }
+function gnarPropResult(cl, code) { var r = null; gnarLiveMeta(cl).forEach(function (c) { if (c.item === 'RES-' + code && (!r || c.ts > r.ts)) r = c; }); return r; }
 
 function gnarPropAwards(cl, players) {
   var out = [];
