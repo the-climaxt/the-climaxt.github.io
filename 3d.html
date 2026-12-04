@@ -2575,21 +2575,24 @@ function arInit(){
   var b=document.createElement('button'); b.id='tr-ar'; b.textContent='Camera'; b.setAttribute('aria-label','Camera view: see the runs on the camera picture'); b.onclick=arOpen;
   tr.insertBefore(b,tr.firstChild); topBar();
 }
-var AR_CSS='#ar{position:fixed;inset:0;z-index:30;background:var(--pr-ink);color:var(--pr-cream);font-family:var(--pr-font-app);-webkit-user-select:none;user-select:none;overflow:hidden}'
+/* THE COLOURS ARE PAPER, NOT DARK (Tanner, Dec 4 2026: "can you show me the other black parts as paper? I don't usually like dark
+   themes"; he picked set A9 of the pin design test). Bars: paper. Buttons and the pop-up: card white. Text: ink. The picked
+   button: pink, the design system's colour for a selected thing. Until 69.69.69.37 all of these were ink with cream text. */
+var AR_CSS='#ar{position:fixed;inset:0;z-index:30;background:var(--pr-ink);color:var(--pr-ink);font-family:var(--pr-font-app);-webkit-user-select:none;user-select:none;overflow:hidden}'
  +'#ar video,#ar img,#ar canvas{position:absolute;left:0;top:0;width:100%;height:100%}#ar video,#ar img{object-fit:cover}'
- +'#ar-top,#ar-bot{position:absolute;left:0;right:0;z-index:2;background:var(--pr-ink);display:flex;flex-wrap:wrap;align-items:center;gap:8px}'
- +'#ar-top{top:0;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px}#ar-bot{bottom:0;padding:8px 10px calc(env(safe-area-inset-bottom) + 10px)}'
- +'#ar select,#ar .arb{font:600 13px var(--pr-font-app);padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);cursor:pointer;min-height:36px}'
- +'#ar select{font-size:16px;flex:1 1 120px;min-width:0;max-width:48%;-webkit-appearance:none;appearance:none}#ar .arb:active{opacity:.7}#ar .arb.on{background:var(--pr-cream);color:var(--pr-ink);border-color:var(--pr-cream)}'
- +'#ar-say{flex:1 1 100%;font-size:12px;line-height:1.35;color:var(--pr-cream)}'
+ +'#ar-top,#ar-bot{position:absolute;left:0;right:0;z-index:2;background:var(--pr-paper);display:flex;flex-wrap:wrap;align-items:center;gap:8px}'
+ +'#ar-top{top:0;border-bottom:1px solid var(--pr-border);padding:calc(env(safe-area-inset-top) + 8px) 10px 8px}#ar-bot{bottom:0;border-top:1px solid var(--pr-border);padding:8px 10px calc(env(safe-area-inset-bottom) + 10px)}'
+ +'#ar select,#ar .arb{font:600 13px var(--pr-font-app);padding:8px 12px;border-radius:999px;border:1px solid var(--pr-border);background:var(--pr-card);color:var(--pr-ink);cursor:pointer;min-height:36px}'
+ +'#ar select{font-size:16px;flex:1 1 120px;min-width:0;max-width:48%;-webkit-appearance:none;appearance:none}#ar .arb:active{opacity:.7}#ar .arb.on{background:var(--pr-pink-text);color:#fff;border-color:var(--pr-pink-text)}'
+ +'#ar-say{flex:1 1 100%;font-size:12px;line-height:1.35;color:var(--pr-ink)}'
  +'#ar-pop{position:absolute;left:10px;right:10px;z-index:3;display:none;justify-content:center;pointer-events:none}'
- +'#ar-pop>div{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;background:var(--pr-ink);color:var(--pr-cream);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:6px 6px 6px 14px}'
+ +'#ar-pop>div{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:100%;background:var(--pr-card);color:var(--pr-ink);border:1.5px solid var(--pr-ink);border-radius:999px;padding:6px 6px 6px 14px}'
  +'#ar-pop b{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ar-pop small{font-size:12px;white-space:nowrap}'
- +'#ar-popx{width:32px;height:32px;border-radius:50%;border:0;background:var(--pr-cream);color:var(--pr-ink);font-size:15px;font-weight:700;flex:0 0 auto;cursor:pointer}'
- +'#ar canvas{touch-action:none}'
+ +'#ar-popx{width:32px;height:32px;border-radius:50%;border:1px solid var(--pr-border);background:var(--pr-paper);color:var(--pr-ink);font-size:15px;font-weight:700;flex:0 0 auto;cursor:pointer}'
+ +'#ar canvas{touch-action:none}#ar-x{background:var(--pr-card);border:1px solid var(--pr-border)}'
  +'#ar-tune{flex:1 1 100%;order:-1}.art{display:flex;align-items:center;gap:8px;margin:1px 0}.artl{flex:0 0 64px;font:600 12px var(--pr-font-app)}'
  +'.art input[type=range]{flex:1 1 auto;min-width:0;height:30px;margin:0;accent-color:var(--pr-pink)}.artv{flex:0 0 54px;text-align:right;font:600 12px var(--pr-font-app);font-variant-numeric:tabular-nums}'
- +'.arn{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);font:700 16px var(--pr-font-app);flex:0 0 auto;cursor:pointer}.arn:active{opacity:.7}'
+ +'.arn{width:32px;height:32px;border-radius:50%;border:1px solid var(--pr-border);background:var(--pr-card);color:var(--pr-ink);font:700 16px var(--pr-font-app);flex:0 0 auto;cursor:pointer}.arn:active{opacity:.7}'
  +'#ar-nums{flex:1 1 auto;min-width:0;font-size:11px;line-height:1.3;-webkit-user-select:text;user-select:text}';
 var AR_HINT='Drag: put the cream ridge line on the real ridge. Pinch: fit the size. Tap a line: its name.';
 function arSay(t){ if(AR&&AR.say){ AR.say.textContent=t||AR_HINT; arPopPos(); } }
@@ -2721,8 +2724,8 @@ function arPosPick(v){ var A=AR; if(!A||!AR_DEM)return;
 var AR_TAP=null;
 function arTapStart(){ var A=AR; if(!A||A.picking)return; A.picking=true; A.el.style.visibility='hidden'; $('ar-pos').value=A.posMode;
   var b=document.createElement('div'); b.id='ar-pickbar';
-  b.style.cssText='position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:31;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pr-ink);color:var(--pr-cream);font:600 14px var(--pr-font-app);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 12px';
-  b.innerHTML='<span>Tap the map where you stand.</span><button id="ar-pickx" style="font:600 13px var(--pr-font-app);padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);cursor:pointer">Cancel</button>';
+  b.style.cssText='position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:31;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pr-card);color:var(--pr-ink);font:600 14px var(--pr-font-app);border:1.5px solid var(--pr-ink);border-radius:14px;padding:10px 12px';
+  b.innerHTML='<span>Tap the map where you stand.</span><button id="ar-pickx" style="font:600 13px var(--pr-font-app);padding:8px 12px;border-radius:999px;border:1px solid var(--pr-border);background:var(--pr-paper);color:var(--pr-ink);cursor:pointer">Cancel</button>';
   document.body.appendChild(b); $('ar-pickx').onclick=function(){ arTapEnd(null,null); }; }
 /* arMapTap() - the 3D map was tapped. true = the camera view took the tap (it had asked where you stand). */
 function arMapTap(ev){ if(!AR||!AR.picking)return false; var ll=ev&&ev.lngLat; if(ll)arTapEnd(ll.lng,ll.lat); return true; }
@@ -2778,7 +2781,7 @@ function arPointers(){ var A=AR, c=A.cv;
     if(e.type==='pointerup'&&!p.moved&&Date.now()-p.t<600&&A.lines){ var r=c.getBoundingClientRect(), tx=e.clientX-r.left, ty=e.clientY-r.top;
       if(typeof arPinsTap==='function'&&arPinsTap(tx,ty))return;                    /* the tap was on a place pin (src/arpins.js) */
       if(typeof arPinsLineDim==='function'&&arPinsLineDim()===0)return;             /* the pin test took the run lines off: no line to pick */
-      var k=arPick(A.lines,tx,ty,AR_KNOB.tapPx); if(k>=0){ if(typeof arPinsClear==='function')arPinsClear(); arSelect(A.lines[k].ref); } } }
+      var k=arPick(A.lines,tx,ty,AR_KNOB.tapPx); if(k>=0){ if(typeof arPinsClear==='function')arPinsClear(); arSelect(A.lines[k].ref); if(typeof arPinsLinePicked==='function')arPinsLinePicked(A.lines[k],tx,ty); } } }
   c.addEventListener('pointerup',up); c.addEventListener('pointercancel',up);
 }
 /* the long side of the camera picture (or photo) as it is shown, in screen pixels: the picture is scaled to COVER the screen */
@@ -2871,29 +2874,39 @@ if(typeof module!=='undefined'&&module.exports)module.exports={AR_KNOB:AR_KNOB,a
 /* arpins-places.js - MADE BY _work\ar-sample\make_arpins_places.py from 03-research\places\<hill>-places.xlsx.
    Do not edit by hand: change the spreadsheet and run the script again. Only rows with Status exact or ok are here.
    The places of the camera view's pin test (arpins.js). Hills: winterpark. */
-var ARPIN_PLACES={"winterpark":[{"type":"food","name":"Back-Country Grill","lat":39.917814,"lon":-105.783891},{"type":"food","name":"Bradley's Chicken Shack","lat":39.886937,"lon":-105.763484},{"type":"food","name":"Clubcar","lat":39.875003,"lon":-105.760915},{"type":"food","name":"Coffee & Tea Market","lat":39.88648,"lon":-105.762601},{"type":"food","name":"Derailer","lat":39.887219,"lon":-105.763453},{"type":"food","name":"Doc's Roadhouse","lat":39.886097,"lon":-105.762332},{"type":"food","name":"Fraser Valley Hot Dog","lat":39.918058,"lon":-105.784081},{"type":"food","name":"Goody's","lat":39.884683,"lon":-105.762465},{"type":"food","name":"Lime","lat":39.884994,"lon":-105.762524},{"type":"food","name":"Lunch Rock","lat":39.85797,"lon":-105.773248,"also":["bar"]},{"type":"food","name":"Mary Jane Cafe","lat":39.875134,"lon":-105.76106},{"type":"food","name":"Mexicali Taco Co.","lat":39.884206,"lon":-105.761953},{"type":"food","name":"Moffat Market","lat":39.887089,"lon":-105.763217},{"type":"food","name":"Pizza Pedal'r","lat":39.884868,"lon":-105.762526},{"type":"food","name":"Pow Pow Donuts","lat":39.886842,"lon":-105.763195},{"type":"food","name":"Snoasis","lat":39.885726,"lon":-105.776574,"also":["bar"]},{"type":"food","name":"Star of India","lat":39.917595,"lon":-105.785073},{"type":"food","name":"Starbucks","lat":39.885281,"lon":-105.762477},{"type":"food","name":"Stoney's Bar & Grill","lat":39.88445,"lon":-105.761921},{"type":"food","name":"Sundog Taproom","lat":39.885933,"lon":-105.762075},{"type":"food","name":"Sunspot","lat":39.874896,"lon":-105.776016,"also":["bar"]},{"type":"food","name":"The Ditch on 40","lat":39.917775,"lon":-105.783894},{"type":"food","name":"The Perk","lat":39.917384,"lon":-105.78362},{"type":"food","name":"The Sushi Bar","lat":39.917602,"lon":-105.784913},{"type":"food","name":"Waffle Cabin","lat":39.88419,"lon":-105.762287},{"type":"bar","name":"Doc's Roadhouse","lat":39.886116,"lon":-105.762352},{"type":"bar","name":"Pepperonis","lat":39.875103,"lon":-105.760894},{"type":"bar","name":"Vertical Bistro & Tap","lat":39.884813,"lon":-105.762212},{"type":"restroom","name":"Restroom","lat":39.87019,"lon":-105.759226},{"type":"restroom","name":"Restroom","lat":39.901596,"lon":-105.778234},{"type":"restroom","name":"Restroom","lat":39.90327,"lon":-105.779254},{"type":"restroom","name":"Restroom","lat":39.903325,"lon":-105.778163},{"type":"restroom","name":"Restroom","lat":39.904402,"lon":-105.778436},{"type":"restroom","name":"Restroom","lat":39.864808,"lon":-105.749621},{"type":"restroom","name":"Restroom","lat":39.83113,"lon":-105.756667},{"type":"hut","name":"Broome Hut","lat":39.826386,"lon":-105.783295},{"type":"peak","name":"Parsenn Bowl","lat":39.843862,"lon":-105.783114},{"type":"peak","name":"Twin Cones","lat":39.837209,"lon":-105.786396}]};
+var ARPIN_PLACES={"winterpark":[{"type":"food","name":"Chili Hut","lat":39.870655,"lon":-105.788426},{"type":"food","name":"Lunch Rock","lat":39.858017,"lon":-105.773298,"also":["patrol"]},{"type":"food","name":"Snoasis","lat":39.885726,"lon":-105.776574},{"type":"food","name":"Sunspot","lat":39.874896,"lon":-105.776016},{"type":"restroom","name":"Restroom","lat":39.87019,"lon":-105.759226},{"type":"peak","name":"Parsenn Bowl","lat":39.843862,"lon":-105.783114},{"type":"peak","name":"Twin Cones","lat":39.837209,"lon":-105.786396},{"type":"hut","name":"Wild Spur Outpost","lat":39.870615,"lon":-105.788276,"wc":1},{"type":"food","name":"Waffle Cabin","lat":39.884057,"lon":-105.788742},{"type":"hut","name":"Warming Hut","lat":39.884119,"lon":-105.788656,"wc":1},{"type":"hut","name":"Warming Hut","lat":39.887541,"lon":-105.796777,"wc":1},{"type":"base","name":"The Village at Winter Park","short":"The Village","lat":39.885752,"lon":-105.762709,"list":[["food","Bradley's Chicken Shack",0],["food","Coffee & Tea Market",0],["food","Derailer",0],["food","Doc's Roadhouse",0],["food","Goody's",0],["food","Lime",0],["food","Mexicali Taco Co.",0],["food","Moffat Market",0],["food","Pizza Pedal'r",0],["food","Pow Pow Donuts",0],["food","Starbucks",0],["food","Stoney's Bar & Grill",0],["food","Sundog Taproom",0],["food","Vertical Bistro & Tap",0],["food","Waffle Cabin",0],["patrol","Ski Patrol and First Aid - West Portal",0]]},{"type":"base","name":"Mary Jane Base","short":"Mary Jane Base","lat":39.87508,"lon":-105.760956,"list":[["food","Clubcar",0],["food","Mary Jane Cafe",0],["food","Pepperonis",0],["patrol","Ski Patrol - Mary Jane base",0]]}]};
 
-/* ====================== PLACE PINS ON THE CAMERA VIEW - A TEST (Dec 4 2026) ======================
+/* ====================== PLACE PINS ON THE CAMERA VIEW - A TEST (Dec 4 2026, second build) ======================
    WHAT THIS IS (plain words)
-   In the camera view (src/ar.js) a PIN is drawn for each place of the hill: food, bars, restrooms, huts, peaks, ski
-   patrol. The pin sits in a row at the top of the picture, straight above the place. A thin line comes down from the
-   pin to the place. A "Pins" button opens a panel of choices, so the look can be tried on the hill with a real phone.
-   "Find" takes a name (a run, a lift or a place) and shows which way to turn the phone: a yellow arrow at the edge of
-   the picture and words ("Turn left 40°"). When the thing is in the picture a yellow ring is on it.
+   In the camera view (src/ar.js) a PIN is drawn for each place of the hill: food and drink, warming huts, restrooms,
+   peaks, ski patrol, and one pin for each BASE AREA (a base area is many places in one spot, for example "The Village
+   at Winter Park"). The pin is a small paper-coloured pill in a row at the top of the picture, straight above the
+   place. A thin line comes down from the pill to the place. The pill holds an icon, the name and the distance.
+   A "Pins" button opens a panel of choices. "Find" takes a name (a run, a lift or a place) and shows which way to turn
+   the phone: a yellow arrow at the edge of the picture. When the thing is in the picture a yellow ring is on it.
 
-   WHY (Tanner, Dec 4 2026)
+   THE LOOK IS TANNER'S PICK of Dec 4 2026: set "A9" of the pin design test (the page winterpark-pin-design-test-2.html).
+   His words, and where each one is in this file:
    "I want those on camera view to be more of a pin with a thin line coming down, with the pin aligned to the top of
-    the camera frame (kind of like the PeakFinder App)"
-   "I also want to explore search in the AR tool, find a run/poi/lift and the it shows you where to point your phone."
-   "I think the pins decisions are going to need a real-time mobile tool. I'll be in winter park tomorrow to test."
-   "I want ski patrol locations (maybe all locations?) to be a toggle."     -> each type has its own on / off button.
-   The first try was a page for the desk, on a photo: _work\ar-sample\pin-test.template.html. The drawing rules here
-   are the same as there.
+    the camera frame (kind of like the PeakFinder App)"                                          -> section 4
+   "For every pin on screen, distance should be in small text near the pin."                     -> the pill, section 4
+   "When we click, search for, or otherwise select a feature, have the distance in the corner of the screen."
+    ... "Make the selected distance pill smaller."                                               -> arPinsDistShow, section 3
+   "similar to the runs, further points should be smaller" ... "you can drop to 8"               -> ARPIN_KNOB.small
+   "close pins have a single point when you're at a distance, only separating when there's appropriate space"
+                                                                                                 -> the merge, section 4
+   "maybe just consolidate 'winter park base Area' or Mary Jane Base Area with a list"           -> type 'base', arPinsList
+   "the pin can just show 'The Village' when it's busy"                                          -> the short name, section 4
+   "places with restrooms get a little symbol, rather than the restrooms getting a separate pin" -> the blue dot
+   "assume all on mountain bars have some food and all on mountain food places have some drinks" -> one type: food
+   "the on screen arrow is fine, remove the verbal detailed instructions"                        -> Find, section 4
+   "with feet as default but a toggle to meters"                                                 -> the Units choice
+   "I don't usually like dark themes" (all paper)                                                -> the colours here and in ar.js
+   "I want ski patrol locations (maybe all locations?) to be a toggle."                          -> the row of type buttons
 
    WHO SEES IT
    ARPIN_ADMIN_ONLY = true: only a phone with admin on (More tab, five taps on the version line), and only on a hill
-   that has places in ARPIN_PLACES (today: Winter Park, the test hill). Everybody else sees no "Pins" button, no
-   pins and no Find. This is a TEST: none of the choices is decided.
+   that has places in ARPIN_PLACES (today: Winter Park, the test hill). Everybody else sees no "Pins" button and no pins.
 
    THE PLACES
    ARPIN_PLACES is in the file arpins-places.js, beside this file. It is MADE by
@@ -2901,98 +2914,116 @@ var ARPIN_PLACES={"winterpark":[{"type":"food","name":"Back-Country Grill","lat"
    Status is "exact" or "ok": Tanner, Dec 4 2026: "the app will only show exact locations"). Do not edit it by hand.
 
    HOW IT GETS INTO THE PAGE
-   build_viewer.py pastes arpins-places.js and this file into 3d.html at the marker ARPINS_JS. ar.js calls five
+   build_viewer.py pastes arpins-places.js and this file into 3d.html at the marker ARPINS_JS. ar.js calls seven
    functions of this file, each only "if it exists": arPinsInit (the view opens), arPinsPlace (you stand at a new
-   place), arPinsDraw (each picture), arPinsTap (a tap), arPinsClear (the X), and arPinsLineDim (how strong the run
-   lines are). Take this file out of the build and the camera view is as it was.
+   place), arPinsDraw (each picture), arPinsTap (a tap), arPinsLinePicked (a tap picked a run line), arPinsClear (the
+   X), and arPinsLineDim (how strong the run lines are). Take this file out of the build and the camera view is as it was.
 
-   TO TAKE THE TEST OUT: in build_viewer.py paste an empty text at the marker (or remove the marker and the paste line).
-   TO GIVE IT TO THE CREW: not yet. First the choices, then real icons from the design system, then the places of the
-   nine trip hills in the hill files (not in this page). */
+   TO GIVE IT TO THE CREW: not yet. Tanner tests it at Winter Park first. Then the places of the nine trip hills. */
 
 /* ---------------- KNOBS: every number you may want to change ---------------- */
 var ARPIN_ADMIN_ONLY=true;
 var ARPIN_KNOB={
   top:8,          /* the first row of pins is this far below the top bar, pixels */
-  rowH:28,        /* from one row of pins to the next */
-  r:10,           /* the radius of the round part of a pin */
-  gap:5,          /* two pins in one row keep this much space */
-  font:12,        /* the size of a name */
+  rowGap:6,       /* the space between two rows of pins (a pill is 24 tall at full size) */
+  gap:5,          /* two pills in one row keep this much space */
+  small:8/12,     /* FAR PINS: the farthest pin is this much of full size. A name is 12 points at full size, so 8/12 gives 8 points.
+                     The distances are the run lines' own: AR_KNOB.farNearM (250 m: full size) to AR_KNOB.farFullM (4 km: smallest). */
   fade:0.5,       /* how see-through a "faded" pin is (1 = solid) */
   skipNearM:30,   /* a place nearer than this is the place you stand on: no pin */
-  ringR:17,       /* Find: the radius of the yellow ring */
-  wordsEvery:6,   /* Find: the words are written again each 6 pictures (not each picture: that is slow) */
+  ringR:17,       /* the radius of the yellow ring (Find, and a tapped pin) */
+  mergePx:70,     /* a pin with no room joins the nearest pin that is at most this far to the side, pixels. Farther: it is left out. */
   barsEvery:30    /* the heights of the top and bottom bars are measured again each 30 pictures */
 };
-/* THE TYPES OF PLACE: name in the data, word on the button, word for one of them, the letter in the pin, the colour.
-   The letters and colours are STAND-INS for this test (the app's icons come from the design system later). */
-var ARPIN_TYPES=[['food','Food','Food','F','#FFC53D'],['bar','Bars','Bar','B','#FF4D9D'],['restroom','Restrooms','Restroom','WC','#1E8FCB'],['hut','Huts','Hut','H','#1FC9B7'],['peak','Peaks','Peak','▲','#FBF6EC'],['patrol','Patrol','Ski patrol','+','#E5484D']];
-var ARPIN_TYPE={}; ARPIN_TYPES.forEach(function(t){ ARPIN_TYPE[t[0]]={many:t[1],one:t[2],glyph:t[3],col:t[4]}; });
+/* THE TYPES OF PLACE: name in the data, word on the button, word for one of them, the icon, the colour, the colour of the icon.
+   Icons: 'food', 'lodge' and 'mountain' are the design system's (Powder Run Design System\assets\icons). 'cross' is a plain
+   cross (the design system has no first-aid icon). 'WC' is two letters (it has no restroom icon). A base area has no icon:
+   Tanner did not like that a hut and a base area had the same one ("I think no symbol"), so its pill holds only the name. */
+var ARPIN_TYPES=[['food','Food & drink','Food & drink','food','#FFC53D','#241E2C'],['hut','Huts','Warming hut','lodge','#1FC9B7','#241E2C'],
+  ['restroom','Restrooms','Restrooms','WC','#35B5E8','#241E2C'],['peak','Peaks','Peak','mountain','#8A4DEB','#FBF6EC'],
+  ['patrol','Patrol','Ski patrol','cross','#E5484D','#241E2C'],['base','Base areas','Base area','','#241E2C','#FBF6EC']];
+var ARPIN_TYPE={}; ARPIN_TYPES.forEach(function(t){ ARPIN_TYPE[t[0]]={many:t[1],one:t[2],icon:t[3],col:t[4],ic:t[5]}; });
+var ARPIN_WC='#35B5E8';      /* the blue of the restroom dot (design system: --pr-blue) */
+var ARPIN_ICON={
+  food:'M5.4 2.6h1.4v4.6h.8V2.6H9v4.6h.8V2.6h1.4v6a2.6 2.6 0 0 1-2 2.5v10.3H7.4V11.1a2.6 2.6 0 0 1-2-2.5v-6ZM15.4 2.6c2.4 1.6 3.4 5.4 3.4 8 0 1.6-1 2.6-2 3v7.8h-1.4V2.6Z',
+  lodge:'M12 2.2 22.5 21H1.5L12 2.2Zm0 7.1a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8ZM9.9 21v-5.6h4.2V21H9.9Z',
+  mountain:'M8.7 3.6 13 10.6l2.3-3.6 7 12H1.7L8.7 3.6Zm0 3 1.9 3.1-1.1-.8-1.2 1.2-1.1-1.1-1 .8 2.5-3.2Z',
+  cross:'M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5V3Z'};
+var ARPIN_P2D={};      /* the icons as shapes the canvas can fill; each is made one time */
 /* THE CHOICES, as the test starts. The phone keeps your choices (localStorage, the key below).
      on     pins are drawn
+     units  distances in 'ft' (feet, then miles) or 'm' (metres, then km)
      hid    a place behind a ridge: 'hide' it, show it 'faded', or 'show' it the same
      slack  a lodge is taller than its ground: a place counts as SEEN when the ground hides it by less than this (0, 10, 25 m)
-     names  'always' on the pin, or only after a 'tap'
      rows   1, 2 or 3 rows of pins
-     crowd  two pins want one spot: 'hide' the far one, far one 'icons' (letter only), or 'overlap'
      maxKm  a place farther than this gets no pin
      runs   the run and lift lines: 'full', 'dim' or 'off' (the ridge line stays: you line up by it) */
-var ARPIN_START={on:true,hid:'faded',slack:25,names:'always',rows:2,crowd:'hide',maxKm:8,runs:'full'};
-var ARPIN_KEY='pr-ar-pins';
+var ARPIN_START={on:true,units:'ft',hid:'faded',slack:25,rows:3,maxKm:8,runs:'full'};
+var ARPIN_KEY='pr-ar-pins2';      /* "2": the first test's choices (pr-ar-pins) had other names; they are not read */
 var ARPIN_CSS='#ar-chips{flex:1 1 100%;order:-3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#ar-chips::-webkit-scrollbar{display:none}'
- +'#ar-chips button{flex:0 0 auto;font:600 12px var(--pr-font-app);padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);display:flex;align-items:center;gap:6px;min-height:30px;cursor:pointer}'
- +'#ar-chips button.off{opacity:.45}#ar-chips i{width:10px;height:10px;border-radius:50%;display:inline-block}'
+ +'#ar-chips button{flex:0 0 auto;font:600 12px var(--pr-font-app);padding:5px 10px;border-radius:999px;border:1px solid var(--pr-border);background:var(--pr-card);color:var(--pr-ink);display:flex;align-items:center;gap:6px;min-height:30px;cursor:pointer}'
+ +'#ar-chips button.off{opacity:.45}#ar-chips i,.apr i{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid var(--pr-ink);flex:0 0 auto}'
  +'#ar-pins{flex:1 1 100%;order:-2;max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch}'
  +'.app{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:3px 0}.apl{flex:0 0 84px;font:600 12px var(--pr-font-app);line-height:1.2}'
  +'#ar .app .arb{padding:6px 10px;min-height:32px;font-size:12px}.app input[type=range]{flex:1 1 auto;min-width:0;height:30px;margin:0;accent-color:var(--pr-pink)}'
- +'#ar-find{flex:1 1 auto;min-width:0;font:600 16px var(--pr-font-app);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);-webkit-user-select:text;user-select:text}'
- +'#ar-pinout{flex:1 1 100%;font-size:11px;line-height:1.3;-webkit-user-select:text;user-select:text}#ar-pop small{white-space:normal}';
+ +'#ar-find{flex:1 1 auto;min-width:0;font:600 16px var(--pr-font-app);padding:6px 12px;border-radius:999px;border:1px solid var(--pr-border);background:var(--pr-card);color:var(--pr-ink);-webkit-user-select:text;user-select:text}'
+ +'#ar-pinout{flex:1 1 100%;font-size:11px;line-height:1.3;-webkit-user-select:text;user-select:text}#ar-pop small{white-space:normal}'
+ /* the distance of the picked thing, bottom right: as tall as a pin (24), yellow edge with a dark line round it */
+ +'#ar-dist{position:absolute;right:8px;z-index:3;display:none;height:24px;padding:0 9px;border-radius:8px;border:2px solid #FFC53D;outline:1.5px solid var(--pr-ink);background:var(--pr-card);color:var(--pr-ink);font:700 13px/20px var(--pr-font-app);font-variant-numeric:tabular-nums;white-space:nowrap}'
+ /* the list of a base area, or of close places that are one pin */
+ +'#ar-plist{position:absolute;left:10px;right:10px;z-index:3;display:none;max-height:44vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--pr-card);color:var(--pr-ink);border:1.5px solid var(--pr-ink);border-radius:14px;padding:4px 12px 8px}'
+ +'.aph{display:flex;align-items:center;gap:10px;padding:6px 0}.aph div{flex:1 1 auto;min-width:0}.aph b{display:block;font:700 15px var(--pr-font-app)}.aph small{display:block;font:500 11.5px var(--pr-font-app)}'
+ +'#ar-plx{width:32px;height:32px;border-radius:50%;border:1px solid var(--pr-border);background:var(--pr-paper);color:var(--pr-ink);font-size:15px;font-weight:700;flex:0 0 auto;cursor:pointer}'
+ +'.apr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--pr-border);font:600 13px var(--pr-font-app)}.apr span{margin-left:auto;font:500 12px var(--pr-font-app);font-variant-numeric:tabular-nums;white-space:nowrap}'
+ +'.apw{font:700 8.5px var(--pr-font-app);background:#35B5E8;color:var(--pr-ink);border-radius:3px;padding:1px 3px}';
 
 /* ---------------- 1. WHO MAY SEE IT, AND THE START ---------------- */
 function arPinsHave(){ return (typeof ARPIN_PLACES!=='undefined')&&!!ARPIN_PLACES&&!!ARPIN_PLACES[M]&&ARPIN_PLACES[M].length>0; }
 function arPinsAllowed(){ if(!arPinsHave())return false; if(!ARPIN_ADMIN_ONLY)return true;
   var local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&Q.get('ar')==='1';
   try{ return local||localStorage.getItem('admin')==='1'; }catch(e){ return local; } }
-/* arPinsInit() - the camera view just opened: put the "Pins" button, the row of type buttons and the panel of choices into its bottom bar */
+/* arPinsInit() - the camera view just opened: put the "Pins" button, the row of type buttons and the panel of choices into
+   its bottom bar, and the distance pill and the list card over the picture */
 function arPinsInit(){ var A=AR; if(!A||!arPinsAllowed())return;
   var o={types:{}}, k; for(k in ARPIN_START)o[k]=ARPIN_START[k]; ARPIN_TYPES.forEach(function(t){ o.types[t[0]]=true; });
   try{ var s=JSON.parse(localStorage.getItem(ARPIN_KEY)||'null');      /* the choices this phone kept from the last time */
     if(s){ for(k in ARPIN_START)if(typeof s[k]===typeof ARPIN_START[k])o[k]=s[k]; if(s.types)ARPIN_TYPES.forEach(function(t){ if(s.types[t[0]]===false)o.types[t[0]]=false; }); } }catch(e){}
-  A.pin={o:o,pl:[],off:0,findable:[],find:null,sel:null,info:{},open:false,tick:0,words:'',topH:0,botH:0};
+  A.pin={o:o,pl:[],off:0,findable:[],find:null,sel:null,items:[],info:{},open:false,tick:0,topH:0,botH:0,wc:{},distM:null};
   if(!$('arpin-css')){ var st=document.createElement('style'); st.id='arpin-css'; st.textContent=ARPIN_CSS; document.head.appendChild(st); }
-  var bot=$('ar-bot'), chips=document.createElement('div'), panel=document.createElement('div'), btn=document.createElement('button');
+  var bot=$('ar-bot'), chips=document.createElement('div'), panel=document.createElement('div'), btn=document.createElement('button'), dist=document.createElement('div'), list=document.createElement('div');
   chips.id='ar-chips'; panel.id='ar-pins'; panel.style.display='none'; panel.innerHTML=arPinsHtml();
   btn.className='arb'; btn.id='ar-pn'; btn.textContent='Pins'; btn.onclick=arPinsToggle;
   bot.insertBefore(panel,bot.firstChild); bot.insertBefore(chips,bot.firstChild); bot.insertBefore(btn,$('ar-file'));
+  dist.id='ar-dist'; list.id='ar-plist'; A.el.appendChild(dist); A.el.appendChild(list);
   arPinsWire(); arPinsSync(); }
 function arPinsSeg(key,label,opts){ return '<div class="app"><span class="apl">'+label+'</span>'+opts.map(function(x){ return '<button class="arb" data-o="'+key+'" data-v="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'; }
 function arPinsHtml(){ return arPinsSeg('on','Pins',[['1','On'],['0','Off']])
+  +arPinsSeg('units','Distances',[['ft','Feet'],['m','Metres']])
   +arPinsSeg('hid','Behind a ridge',[['hide','Hide'],['faded','Faded'],['show','Same']])
   +arPinsSeg('slack','Seen if hidden under',[['0','0 m'],['10','10 m'],['25','25 m']])
-  +arPinsSeg('names','Names',[['always','Always'],['tap','After a tap']])
   +arPinsSeg('rows','Rows',[['1','1'],['2','2'],['3','3']])
-  +arPinsSeg('crowd','Crowding',[['hide','Hide far ones'],['icons','Letter only'],['overlap','Overlap']])
-  +'<div class="app"><span class="apl">How far</span><input type="range" id="ar-pkm" min="0.5" max="10" step="0.5" aria-label="How far, in kilometres"><span class="artv" id="ar-pkmv"></span></div>'
+  +'<div class="app"><span class="apl">How far</span><input type="range" id="ar-pkm" min="0.5" max="10" step="0.5" aria-label="How far"><span class="artv" id="ar-pkmv"></span></div>'
   +arPinsSeg('runs','Run lines',[['full','Full'],['dim','Dim'],['off','Off']])
   +'<div class="app"><span class="apl">Find</span><input type="text" id="ar-find" list="ar-findlist" placeholder="a run, a lift or a place" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a run, a lift or a place"><button class="arb" id="ar-findx">Clear</button><datalist id="ar-findlist"></datalist></div>'
   +'<div class="app"><span id="ar-pinout"></span><button class="arb" id="ar-pcopy">Copy my choices</button></div>'; }
-function arPinsToggle(){ var pn=AR.pin; pn.open=!pn.open; $('ar-pins').style.display=pn.open?'':'none'; $('ar-pn').classList.toggle('on',pn.open); pn.tick=0; arPopPos(); }
+function arPinsToggle(){ var pn=AR.pin; pn.open=!pn.open; $('ar-pins').style.display=pn.open?'':'none'; $('ar-pn').classList.toggle('on',pn.open); pn.tick=0; arPopPos(); arPinsPos(); }
 /* arPinsSync() - the buttons show the choices that are true now; the phone keeps them */
 function arPinsSync(){ var pn=AR&&AR.pin; if(!pn)return; var o=pn.o, bs=$('ar-pins').querySelectorAll('button[data-o]'), i, k, now;
   for(i=0;i<bs.length;i++){ k=bs[i].getAttribute('data-o'); now=(k==='on')?(o.on?'1':'0'):String(o[k]); bs[i].classList.toggle('on',now===bs[i].getAttribute('data-v')); }
-  $('ar-pkm').value=o.maxKm; $('ar-pkmv').textContent=o.maxKm+' km';
+  $('ar-pkm').value=o.maxKm; $('ar-pkmv').textContent=o.units==='ft'?(o.maxKm/1.609344).toFixed(1)+' mi':o.maxKm+' km';
   $('ar-chips').style.display=o.on?'':'none';
   $('ar-chips').innerHTML=ARPIN_TYPES.map(function(t){ var n=pn.pl.filter(function(p){ return p.types.indexOf(t[0])>=0; }).length; if(!n)return '';
     return '<button data-t="'+t[0]+'" class="'+(o.types[t[0]]?'':'off')+'" aria-pressed="'+(o.types[t[0]]?'true':'false')+'"><i style="background:'+t[4]+'"></i>'+t[1]+' '+n+'</button>'; }).join('');
   $('ar-pinout').textContent=arPinsText();
   try{ localStorage.setItem(ARPIN_KEY,JSON.stringify(o)); }catch(e){}
-  pn.tick=0; arPopPos(); }
-var ARPIN_HID_W={hide:'hide it',faded:'show it faded',show:'show it the same'}, ARPIN_NAME_W={always:'always on the pin',tap:'only after a tap'}, ARPIN_CROWD_W={hide:'hide the far ones',icons:'far ones: letter only',overlap:'let them overlap'};
+  if(pn.distM!=null)arPinsDistShow(pn.distM);      /* the units may have changed: write the picked distance again */
+  pn.tick=0; arPopPos(); arPinsPos(); }
+var ARPIN_HID_W={hide:'hide it',faded:'show it faded',show:'show it the same'};
 /* arPinsText() - the choices as one line of words (the "Copy my choices" button), with where you stand and what the picture shows */
 function arPinsText(){ var pn=AR.pin, o=pn.o, i=pn.info||{}, on=ARPIN_TYPES.filter(function(t){ return o.types[t[0]]; }).map(function(t){ return t[1].toLowerCase(); });
-  return 'Pin test · '+M+(AR.P?' · at '+AR.P.lat.toFixed(5)+', '+AR.P.lon.toFixed(5):'')+' · Pins: '+(o.on?'on':'off')+' · Behind a ridge: '+ARPIN_HID_W[o.hid]+' · Seen if hidden under: '+o.slack+' m · Names: '+ARPIN_NAME_W[o.names]
-    +' · Rows: '+o.rows+' · Crowding: '+ARPIN_CROWD_W[o.crowd]+' · How far: '+o.maxKm+' km · Lines: '+o.runs+' · Types on: '+(on.join(', ')||'none')
-    +(i.inDir!=null?' · In the picture now: '+i.shown+' pins of '+i.inDir+' places ('+i.behindShown+' behind a ridge, '+i.noRoom+' with no room)':''); }
+  return 'Pin test 2 · '+M+(AR.P?' · at '+AR.P.lat.toFixed(5)+', '+AR.P.lon.toFixed(5):'')+' · Pins: '+(o.on?'on':'off')+' · Distances: '+(o.units==='ft'?'feet':'metres')+' · Behind a ridge: '+ARPIN_HID_W[o.hid]+' · Seen if hidden under: '+o.slack+' m'
+    +' · Rows: '+o.rows+' · How far: '+o.maxKm+' km · Lines: '+o.runs+' · Types on: '+(on.join(', ')||'none')
+    +(i.inDir!=null?' · In the picture now: '+i.shown+' pins for '+(i.shown+i.inMerged)+' of '+i.inDir+' places ('+i.merged+' pins hold more than one place, '+i.behindShown+' behind a ridge, '+i.noRoom+' with no room)':''); }
 function arPinsWire(){ var pn=AR.pin;
   $('ar-pins').addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('button[data-o]'):null; if(!b)return; var k=b.getAttribute('data-o'), v=b.getAttribute('data-v');
     pn.o[k]=(k==='on')?(v==='1'):(k==='rows'||k==='slack')?+v:v; if(k==='slack')arPinsSeen(); arPinsSync(); });
@@ -3000,26 +3031,33 @@ function arPinsWire(){ var pn=AR.pin;
   $('ar-chips').addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('button[data-t]'):null; if(!b)return; var t=b.getAttribute('data-t'); pn.o.types[t]=!pn.o.types[t]; arPinsSync(); });
   $('ar-find').addEventListener('input',function(){ arPinsFindSet(this.value); });
   $('ar-findx').onclick=function(){ arPinsClear(); arSelect(null); arSay(); };
+  $('ar-plist').addEventListener('click',function(e){ if(e.target&&e.target.id==='ar-plx'){ arPinsClear(); arSelect(null); } });
   $('ar-pcopy').onclick=function(){ var t=arPinsText(); try{ navigator.clipboard.writeText(t).then(function(){ arSay('Copied. Paste it to Claude.'); },function(){ arSay('Copy did not work here. Select the small text and copy it.'); }); }catch(e){ arSay('Copy did not work here. Select the small text and copy it.'); } }; }
 
 /* ---------------- 2. THE PLACES, FROM WHERE YOU STAND ----------------
    arPinsPlace() - ar.js calls it each time you stand at a new place. For each place: its position from your eyes (metres
    east / north / up, the same sums as a run line), its distance, and "need": how much taller than its ground the place
    must be before you see it: 0 (the ground itself is seen), 10, 25, or 99 (not even 25 m shows).
+   "types" is what the type buttons look at: the place's own type, plus 'restroom' when it has restrooms, plus 'patrol'
+   when ski patrol is there too. A pin is drawn while at least one of its types is on. So with only "Restrooms" on, you see
+   every place with restrooms.
    Left out: a place off this hill's ground map; the place you stand on; the same name two times within 40 m.
-   It also makes the list of things that Find knows: every place, every run, every lift. A run or a lift is ONE target:
-   the middle point of its longest piece (a lift: the middle between its two ends). */
+   It also makes the list of things that Find knows: every place, every place in a base area's list, every run, every lift.
+   A run or a lift is ONE target: the middle point of its longest piece (a lift: the middle between its two ends). */
 function arPinsPlace(){ var A=AR, pn=A&&A.pin; if(!pn||!A.P||!AR_DEM)return; var P=A.P, D=AR_DEM, pl=[], off=0, F=[], by={};
   function enu(lon,lat,z){ var dx=(lon-P.lon)*P.kx, dy=(lat-P.lat)*P.ky; return [dx,dy,z-P.z-(dx*dx+dy*dy)*AR_CURV]; }
   function far(e){ return Math.sqrt(e[0]*e[0]+e[1]*e[1]); }
   ARPIN_PLACES[M].forEach(function(p){ if(!ARPIN_TYPE[p.type])return; var g=arElev(D,p.lon,p.lat); if(g!==g){ off++; return; }
     var e=enu(p.lon,p.lat,g+2), d=far(e); if(d<ARPIN_KNOB.skipNearM)return;
     if(pl.some(function(q){ return q.name===p.name&&Math.hypot(q.x-e[0],q.y-e[1])<40; }))return;
-    var need=arVisible(D,P,p.lon,p.lat,g)?0:arVisible(D,P,p.lon,p.lat,g+10)?10:arVisible(D,P,p.lon,p.lat,g+25)?25:99;
-    pl.push({type:p.type,types:[p.type].concat((p.also||[]).filter(function(t){ return !!ARPIN_TYPE[t]&&t!==p.type; })),name:p.name,x:e[0],y:e[1],z:e[2],d:d,need:need,vis:need<=pn.o.slack,box:null}); });
+    var need=arVisible(D,P,p.lon,p.lat,g)?0:arVisible(D,P,p.lon,p.lat,g+10)?10:arVisible(D,P,p.lon,p.lat,g+25)?25:99, types=[p.type], list=p.list||null;
+    if(list){ if(list.some(function(r){ return r[2]; }))types.push('restroom'); if(list.some(function(r){ return r[0]==='patrol'; }))types.push('patrol'); }
+    else { if(p.wc&&p.type!=='restroom')types.push('restroom'); (p.also||[]).forEach(function(t){ if(ARPIN_TYPE[t]&&types.indexOf(t)<0)types.push(t); }); }
+    pl.push({type:p.type,types:types,name:p.name,short:p.short||'',list:list,wc:!!p.wc&&p.type!=='restroom',x:e[0],y:e[1],z:e[2],d:d,need:need,vis:need<=pn.o.slack}); });
   pl.sort(function(a,b){ return a.d-b.d; }); pn.pl=pl; pn.off=off;
-  pl.forEach(function(p){ var same=pl.filter(function(q){ return q.name===p.name; }).length>1;
-    F.push({label:p.name+(same?' · '+arPinsDist(p.d):'')+' ('+ARPIN_TYPE[p.type].one.toLowerCase()+')',kind:'place',name:p.name,pt:[p.x,p.y,p.z],vis:p.vis,d:p.d,place:p}); });
+  pl.forEach(function(p){ var same=pl.filter(function(q){ return q.name===p.name; }).length>1, one=ARPIN_TYPE[p.type].one;
+    F.push({label:p.name+(same?' · '+arPinsDist(p.d):'')+' ('+one.toLowerCase()+')',kind:'place',name:p.name,sub:arPinsSub(p),pt:[p.x,p.y,p.z],vis:p.vis,d:p.d,place:p});
+    if(p.list)p.list.forEach(function(r){ F.push({label:r[1]+' (at '+(p.short||p.name)+')',kind:'place',name:r[1],sub:ARPIN_TYPE[r[0]].one+' · at '+p.name,pt:[p.x,p.y,p.z],vis:p.vis,d:p.d,place:p}); }); });
   MAN.runs.forEach(function(r){ if(LINK_HIDDEN.indexOf(r.ref_id)>=0||isCentreline(r.ref_id))return; var line=GEOM.runs[r.ref_id]; if(!line||line.length<2)return;
     var name=plainName(shownName(r.ref_id)); if(!name)return; var k='run|'+name; if(by[k]&&by[k].line.length>=line.length)return; by[k]={kind:'run',name:name,ref:r.ref_id,line:line}; });
   MAN.lifts.forEach(function(l){ var n=NAMES.lifts[l.ref_id]||{}; if(n.status==='proposed')return; var line=(GEOM.lifts||{})[l.ref_id]; if(!line||line.length<2)return;
@@ -3028,101 +3066,166 @@ function arPinsPlace(){ var A=AR, pn=A&&A.pin; if(!pn||!A.P||!AR_DEM)return; var
     var z=(q[2]!=null?q[2]:arElev(D,q[0],q[1])); if(z!==z)return; var e=enu(q[0],q[1],z);
     F.push({label:s.name+' ('+s.kind+')',kind:s.kind,name:s.name,ref:s.ref,pt:e,vis:arVisible(D,P,q[0],q[1],z),d:far(e)}); });
   pn.findable=F; var dl=$('ar-findlist'); if(dl)dl.innerHTML=F.map(function(f){ return '<option value="'+esc(f.label)+'">'; }).join('');
-  if(pn.find){ var lab=pn.find.label; pn.find=F.filter(function(f){ return f.label===lab; })[0]||null; }      /* you moved: the thing you look for is still the same thing */
-  if(pn.sel){ pn.sel=null; $('ar-pop').style.display='none'; }      /* the picked pin's distance is old now: close its pop-up */
+  if(pn.find){ var lab=pn.find.label; pn.find=F.filter(function(f){ return f.label===lab; })[0]||null; arPinsDistShow(pn.find?pn.find.d:null); }      /* you moved: the thing you look for is still the same thing, at a new distance */
+  if(pn.sel){ pn.sel=null; $('ar-pop').style.display='none'; arPinsListHide(); arPinsDistShow(null); }      /* the picked pin's distance is old now: close it */
   arPinsSync(); }
 /* arPinsSeen() - the "seen if hidden under" choice changed: mark each place seen or behind a ridge again */
 function arPinsSeen(){ var pn=AR.pin; pn.pl.forEach(function(p){ p.vis=p.need<=pn.o.slack; }); pn.findable.forEach(function(f){ if(f.place)f.vis=f.place.vis; }); }
-function arPinsDist(d){ return d<950?(Math.round(d/10)*10)+' m':(d/1000).toFixed(1)+' km'; }
+/* arPinsDist() - a distance in metres as the words on the screen.
+   Feet (the start): below half a mile in feet, to the nearest 50; above that in miles. Metres: below 950 m to the nearest 10; above that in km. */
+function arPinsDist(d){ var o=AR&&AR.pin?AR.pin.o:ARPIN_START;
+  if(o.units==='ft'){ if(d<804.67)return (Math.round(d*3.28084/50)*50).toLocaleString('en-US')+' ft'; return (d/1609.344).toFixed(1)+' mi'; }
+  return d<950?(Math.round(d/10)*10)+' m':(d/1000).toFixed(1)+' km'; }
+/* arPinsSub() - the small words beside a place's name in the pop-up: its kind, and what else is there */
+function arPinsSub(p){ return ARPIN_TYPE[p.type].one+(p.wc?' · restrooms':'')+(p.types.indexOf('patrol')>0?' · ski patrol':'')+(p.vis?'':' · behind a ridge'); }
 /* arPinsLineDim() - how strong ar.js draws the run and lift lines: 1 = full, 0.35 = dim, 0 = off. A picked line is always full. */
 function arPinsLineDim(){ var pn=AR&&AR.pin; if(!pn)return 1; return pn.o.runs==='off'?0:pn.o.runs==='dim'?0.35:1; }
 
-/* ---------------- 3. FIND, A TAP, THE X ---------------- */
-/* arPinsFindSet() - the words typed into Find. The whole label, then the whole name, then a part of the label. */
+/* ---------------- 3. FIND, A TAP, THE LIST, THE DISTANCE IN THE CORNER, THE X ---------------- */
+/* arPinsFindSet() - the words typed into Find. The whole label, then the whole name, then a part of the label.
+   Find shows NO words about turning (Tanner: "the on screen arrow is fine, remove the verbal detailed instructions"):
+   the pop-up has the name, the corner has the distance, the picture has the arrow or the ring. */
 function arPinsFindSet(text){ var pn=AR&&AR.pin; if(!pn)return; text=String(text||'').trim().toLowerCase(); var L=pn.findable, f=null;
   if(text)f=L.filter(function(x){ return x.label.toLowerCase()===text; })[0]||L.filter(function(x){ return x.name.toLowerCase()===text; })[0]||(text.length>=3?L.filter(function(x){ return x.label.toLowerCase().indexOf(text)>=0; })[0]:null)||null;
-  pn.find=f; pn.sel=null; pn.words='';
-  if(f&&f.kind!=='place')arSelect(f.ref); else arSelect(null);      /* a run or a lift: light its line too (if you can see it) */
+  pn.find=f; pn.sel=null; arPinsListHide();
+  if(f&&f.kind!=='place')arSelect(f.ref);      /* a run or a lift: ar.js lights its line and shows its name */
+  else { arSelect(null); if(f){ $('ar-nm').textContent=f.name; $('ar-sub').textContent=f.sub; $('ar-pop').style.display='flex'; } }
+  arPinsDistShow(f?f.d:null);
   if(text.length>=3&&!f)arSay('Nothing on this hill has that name.'); else arSay(); }
-/* arPinsTap() - a tap at (x, y). true = the tap was on a pin (ar.js then does not look for a line). The near pin wins. */
-function arPinsTap(x,y){ var pn=AR&&AR.pin; if(!pn||!pn.o.on)return false; var hit=null;
-  for(var i=0;i<pn.pl.length&&!hit;i++){ var b=pn.pl[i].box; if(b&&x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])hit=pn.pl[i]; }
+/* arPinsTap() - a tap at (x, y). true = the tap was on a pin (ar.js then does not look for a line). The near pin wins.
+   One place: the pop-up has its name and its kind. Close places as one pin, or a base area: a card with the list. */
+function arPinsTap(x,y){ var pn=AR&&AR.pin; if(!pn||!pn.o.on)return false; var hit=null, I=pn.items||[];
+  for(var i=0;i<I.length&&!hit;i++){ var b=I[i].box; if(b&&x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])hit=I[i]; }
   if(!hit)return false;
-  arPinsClear(); arSelect(null); pn.sel=hit;
-  $('ar-nm').textContent=hit.name; $('ar-sub').textContent=hit.types.map(function(t){ return ARPIN_TYPE[t].one; }).join(' + ')+' · '+arPinsDist(hit.d)+(hit.vis?'':' · behind a ridge'); $('ar-pop').style.display='flex';
-  return true; }
-/* arPinsClear() - forget the picked pin and the thing Find looks for (the X of the pop-up, a tap on a run line) */
-function arPinsClear(){ var pn=AR&&AR.pin; if(!pn)return; pn.sel=null; pn.find=null; pn.words=''; var f=$('ar-find'); if(f)f.value=''; }
+  arPinsClear(); arSelect(null); var p=hit.p; pn.sel=p;
+  if(hit.members.length>1)arPinsList(hit.members.length+' places here','',hit.members.map(function(m){ return [m.type,m.name,m.wc,arPinsDist(m.d)]; }));
+  else if(p.list){ var kinds=[]; ['food','hut','restroom','patrol'].forEach(function(t){ if(t==='restroom'?p.list.some(function(r){ return r[2]||r[0]==='restroom'; }):p.list.some(function(r){ return r[0]===t; }))kinds.push(t==='patrol'?'first aid':ARPIN_TYPE[t].many.toLowerCase()); });
+    arPinsList(p.name,p.list.length+' places · '+kinds.join(', '),p.list.map(function(r){ return [r[0],r[1],r[2],ARPIN_TYPE[r[0]].one]; })); }
+  else { $('ar-nm').textContent=p.name; $('ar-sub').textContent=arPinsSub(p); $('ar-pop').style.display='flex'; }
+  arPinsDistShow(p.d); return true; }
+/* arPinsList() - the card with a list: rows are [type, name, has restrooms, the words at the right] */
+function arPinsList(title,sub,rows){ var el=$('ar-plist'); if(!el)return;
+  el.innerHTML='<div class="aph"><div><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div><button id="ar-plx" aria-label="Close the list">&#10005;</button></div>'
+    +rows.map(function(r){ return '<div class="apr"><i style="background:'+ARPIN_TYPE[r[0]].col+'"></i>'+esc(r[1])+(r[2]?'<em class="apw">WC</em>':'')+'<span>'+esc(r[3])+'</span></div>'; }).join('');
+  el.style.display='block'; el.scrollTop=0; arPinsPos(); }
+function arPinsListHide(){ var el=$('ar-plist'); if(el&&el.style.display!=='none'){ el.style.display='none'; arPinsPos(); } }
+/* arPinsDistShow() - the distance of the picked thing in the bottom right corner (null = take it away) */
+function arPinsDistShow(d){ var pn=AR&&AR.pin, el=$('ar-dist'); if(!pn||!el)return; pn.distM=(d==null?null:d);
+  el.textContent=d==null?'':arPinsDist(d); el.style.display=d==null?'none':'block'; arPinsPos(); }
+/* arPinsPos() - put the distance pill and the list card just above the bottom bar. The pop-up with the name moves a little
+   to the left so the distance pill has the corner. With the list card open, the distance pill sits above the card. */
+function arPinsPos(){ var bot=$('ar-bot'), el=$('ar-dist'), list=$('ar-plist'), pop=$('ar-pop'); if(!bot||!el||!list)return; var b=bot.offsetHeight, shown=el.style.display!=='none', card=list.style.display!=='none';
+  list.style.bottom=(b+10)+'px'; el.style.bottom=(card?b+10+list.offsetHeight+8:b+21)+'px';
+  if(pop)pop.style.right=(shown&&!card?el.offsetWidth+18:10)+'px'; }
+/* arPinsLinePicked() - ar.js calls it when a tap picked a run or a lift line: the corner shows how far the tapped part of the line is */
+function arPinsLinePicked(L,x,y){ var pn=AR&&AR.pin; if(!pn||!L||!L.pts||!L.sx)return; var best=-1, bd=1e12;
+  for(var v=0;v<L.n;v++){ var sx=L.sx[v], sy=L.sy[v]; if(sx!==sx)continue; var q=(sx-x)*(sx-x)+(sy-y)*(sy-y); if(q<bd){ bd=q; best=v; } }
+  if(best>=0)arPinsDistShow(Math.sqrt(L.pts[best*3]*L.pts[best*3]+L.pts[best*3+1]*L.pts[best*3+1])); }
+/* arPinsClear() - forget the picked pin and the thing Find looks for (the X of the pop-up or of the list, a tap on a run line) */
+function arPinsClear(){ var pn=AR&&AR.pin; if(!pn)return; pn.sel=null; pn.find=null; var f=$('ar-find'); if(f)f.value=''; arPinsListHide(); arPinsDistShow(null); }
 
 /* ---------------- 4. THE PICTURE ----------------
    arPinsDraw() - ar.js calls it at the end of each picture, with the camera's three arrows (B), the focal length (F) and
    the middle of the picture (cx, cy) that it used for the run lines. So a pin is exactly where the lines are.
-   THE PINS. For each place that is in the picture's width (left to right), has a type that is on, and is not too far:
-     - the PIN sits in a row under the top bar, straight above the place;
-     - a thin LINE comes down from the pin to the place. A place you can see: a solid line and a filled dot on the place.
-       A place behind a ridge: a dashed line and an empty ring (the ring is where the place is BEHIND the ground you see);
-     - the name is beside the pin (or only the letter, by the choices "Names" and "Crowding").
-   Near places choose their spot first. A pin takes the first row where it does not touch another pin.
+
+   A PIN is: a PILL in a row under the top bar, straight above the place; a thin LINE down to the place; a MARK on the place.
+     The pill: paper colour, dark edge. In it: a round mark with the icon of the kind (a base area has NO mark: Tanner, "I think no symbol"), the
+     name, the distance. A place with restrooms has a small blue dot on its mark. The name is on the right of the line, or
+     on the left when the right has no room; it always reads "name, then distance".
+     A place you can see: a solid line and a filled dot on the place. A place behind a ridge: a broken line and an empty
+     ring (the ring is where the place is BEHIND the ground you see), and by the choice "Faded" the whole pin is half see-through.
+   SIZE. A far pin is smaller: sizeFor = 1 - arFarPart(distance) x (1 - ARPIN_KNOB.small). arFarPart is the run lines' own
+     rule in ar.js. The pin you tapped or found is always full size.
+   WHERE EACH PILL GOES. The picked pin chooses first, then near places before far places. A pill takes the first row and
+     side where (a) it does not touch a pill of its row, and (b) no line runs through a pill: not the line of a higher pill
+     through this one, and not this one's line through a lower pill.
+   NO ROOM. A base area tries its short name ("The Village"). Any other place JOINS the nearest pin that is at most
+     mergePx to the side: that pin then says "2 places" (then 3, ...) with the distance of its nearest place, and a tap on
+     it opens the list. When you come nearer the places move apart on the screen and get their own pins again.
+     A place with no pin near enough is left out and counted ("no room").
    FIND. The thing you look for is one point. In the picture: a yellow ring on it. Not in the picture: a yellow arrow at
-   the edge, on the side to turn to, and the words in the pop-up say how many degrees. */
+   the edge, on the side to turn to. No words. */
 function arPinsRR(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
-function arPinsDraw(g,B,F,cx,cy,W,H){ var A=AR, pn=A&&A.pin; if(!pn||!A.P)return; var o=pn.o, K=ARPIN_KNOB, FONT='var(--pr-font-app)', i;
-  if(pn.tick%K.barsEvery===0){ pn.topH=($('ar-top')||{}).offsetHeight||0; pn.botH=($('ar-bot')||{}).offsetHeight||0; pn.font=getComputedStyle(A.el).fontFamily; }
+function arPinsIcon(g,name,x,y,size,col){ var p=ARPIN_P2D[name]||(ARPIN_P2D[name]=new Path2D(ARPIN_ICON[name])); g.save(); g.translate(x-size/2,y-size/2); g.scale(size/24,size/24); g.fillStyle=col; g.fill(p,'evenodd'); g.restore(); }
+/* arPinsFree() - may the pill of "it" sit in row r from xa to xb? L.items are the pills that have a place already. */
+function arPinsFree(L,it,r,xa,xb,W){ if(xa<4||xb>W-4)return false;
+  for(var j=0;j<L.items.length;j++){ var t=L.items[j]; if(t===it)continue;
+    if(t.row===r){ if(xa<t.xb+L.gap&&xb>t.xa-L.gap)return false; }      /* two pills of one row touch */
+    else if(t.row<r){ if(t.x>xa-3&&t.x<xb+3)return false; }             /* the line of a higher pill would run through this pill */
+    else if(it.x>t.xa-3&&it.x<t.xb+3)return false; }                    /* this pill's line would run through a lower pill */
+  return true; }
+/* arPinsSpan() - from where to where a pill of width w (at full size) reaches, for a pin at x of size k, name on side dir.
+   near = from the line to the near end of the pill: 14 for a pill with a mark, 10 for a base area (it has no mark). */
+function arPinsSpan(x,k,w,dir,near){ return dir>0?[x-near*k,x+(w-near)*k]:[x-(w-near)*k,x+near*k]; }
+/* arPinsFit() - find a row and a side for the pill of "it". true = found (and written into it). */
+function arPinsFit(L,it,W){ for(var r=0;r<L.rows;r++)for(var s=0;s<2;s++){ var dir=s?-1:1, sp=arPinsSpan(it.x,it.k,it.w,dir,it.near);
+    if(arPinsFree(L,it,r,sp[0],sp[1],W)){ it.row=r; it.dir=dir; it.xa=sp[0]; it.xb=sp[1]; return true; } }
+  return false; }
+function arPinsDraw(g,B,F,cx,cy,W,H){ var A=AR, pn=A&&A.pin; if(!pn||!A.P)return; var o=pn.o, K=ARPIN_KNOB, FONT, i;
+  if(pn.tick%K.barsEvery===0){ pn.topH=($('ar-top')||{}).offsetHeight||0; pn.botH=($('ar-bot')||{}).offsetHeight||0; var f0=getComputedStyle(A.el).fontFamily; if(f0!==pn.font){ pn.font=f0; pn.wc={}; } arPinsPos(); }
   pn.tick++; FONT=pn.font||'sans-serif';
-  var info={inDir:0,shown:0,behindShown:0,behindHidden:0,tooFar:0,noRoom:0,typesOff:0}, cand=[], rows=[];
+  if(pn.distM!=null&&!pn.sel&&!pn.find&&!A.sel)arPinsDistShow(null);      /* nothing is picked any more: the corner distance goes */
+  var FN='600 12px '+FONT, FD='500 11px '+FONT, info={inDir:0,shown:0,merged:0,inMerged:0,behindShown:0,behindHidden:0,tooFar:0,noRoom:0,typesOff:0}, cand=[], L={rows:o.rows,gap:K.gap,items:[]};
+  function wid(font,t){ var k=font+'|'+t, w=pn.wc[k]; if(w==null){ g.font=font; w=pn.wc[k]=g.measureText(t).width; } return w; }
+  function words(it,name){ it.name=name; it.wn=name?wid(FN,name):0; it.wd=wid(FD,it.dist); var bare=!!it.p.list&&it.members.length===1;      /* a base area: no mark, the words start at the line */
+    it.near=bare?10:14; it.tx=bare?0:15; it.w=it.near+it.tx+it.wn+(name?6:0)+it.wd+9; }      /* the pill's width at full size */
   g.save(); g.setLineDash([]); g.globalAlpha=1; g.lineJoin='round'; g.lineCap='round';
   if(o.on){
-    pn.pl.forEach(function(p){ p.box=null; var q=arProject(B,F,cx,cy,p.x,p.y,p.z); if(!q||q[0]<0||q[0]>W)return;
-      var t=null; for(var j=0;j<p.types.length&&!t;j++)if(o.types[p.types[j]])t=p.types[j];      /* the first of its types that is on gives the letter and the colour */
-      if(!t){ info.typesOff++; return; } info.inDir++;
+    pn.pl.forEach(function(p){ var q=arProject(B,F,cx,cy,p.x,p.y,p.z); if(!q||q[0]<0||q[0]>W)return;
+      if(!p.types.some(function(t){ return o.types[t]; })){ info.typesOff++; return; } info.inDir++;
       if(p.d>o.maxKm*1000){ info.tooFar++; return; }
       if(!p.vis&&o.hid==='hide'){ info.behindHidden++; return; }
-      cand.push({p:p,q:q,t:t}); });      /* pn.pl is sorted near to far, so cand is too */
-    for(i=0;i<o.rows;i++)rows.push([]);
-    g.font='600 '+K.font+'px '+FONT; g.textBaseline='middle';
-    cand.forEach(function(c){ var R=K.r, tw=o.names==='always'?Math.ceil(g.measureText(c.p.name).width)+12:0;
-      function fits(w){ var xa=c.q[0]-R, xb=c.q[0]+R+w, left=false; if(xb>W-4&&w){ xa=c.q[0]-R-w; xb=c.q[0]+R; left=true; }      /* no room on the right: the name goes on the left of the pin */
-        for(var r=0;r<o.rows;r++){ if(!rows[r].some(function(b){ return xa<b[1]+K.gap&&xb>b[0]-K.gap; })){ rows[r].push([xa,xb]); c.row=r; c.xa=xa; c.xb=xb; c.tw=w; c.left=left; return true; } }
-        return false; }
-      c.ok=fits(tw);
-      if(!c.ok&&tw&&o.crowd==='icons')c.ok=fits(0);
-      if(!c.ok&&o.crowd==='overlap'){ var best=0; for(var r=1;r<o.rows;r++)if(rows[r].length<rows[best].length)best=r; c.row=best; c.xa=c.q[0]-R; c.xb=c.q[0]+R+tw; c.tw=tw; c.left=false; rows[best].push([c.xa,c.xb]); c.ok=true; }
-      if(!c.ok)info.noRoom++; });
-    /* far ones first, so that a near pin is on top. ALL the thin lines first, then ALL the pins: a line never goes across a pin. */
-    var c, p, T, R=K.r, x, y, gy, faded, picked, y0=pn.topH+K.top+R;
-    for(i=cand.length-1;i>=0;i--){ c=cand[i]; if(!c.ok)continue; p=c.p; T=ARPIN_TYPE[c.t]; x=c.q[0]; y=y0+c.row*K.rowH; gy=c.q[1];
-      faded=!p.vis&&o.hid==='faded'; picked=(pn.sel===p)||(!!pn.find&&pn.find.place===p);
-      g.globalAlpha=faded&&!picked?K.fade:1;
-      if(gy>y+R+2){ g.setLineDash(p.vis?[]:[4,4]); g.strokeStyle=AR_COL.ink; g.lineWidth=3; g.beginPath(); g.moveTo(x,y+R); g.lineTo(x,gy); g.stroke();
-        g.strokeStyle=picked?AR_COL.pick:AR_COL.cream; g.lineWidth=picked?2:1.25; g.beginPath(); g.moveTo(x,y+R); g.lineTo(x,gy); g.stroke(); g.setLineDash([]); }
-      if(gy>pn.topH&&gy<H-pn.botH){ g.beginPath(); g.arc(x,gy,3.5,0,Math.PI*2); if(p.vis){ g.fillStyle=T.col; g.fill(); g.lineWidth=1.5; g.strokeStyle=AR_COL.ink; g.stroke(); } else { g.lineWidth=3.5; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=1.5; g.strokeStyle=AR_COL.cream; g.stroke(); } } }
-    g.globalAlpha=1;
-    for(i=cand.length-1;i>=0;i--){ c=cand[i]; if(!c.ok)continue; p=c.p; T=ARPIN_TYPE[c.t]; x=c.q[0]; y=y0+c.row*K.rowH;
-      faded=!p.vis&&o.hid==='faded'; picked=(pn.sel===p)||(!!pn.find&&pn.find.place===p);
-      g.globalAlpha=faded&&!picked?K.fade:1;
-      arPinsRR(g,c.xa-2,y-R-2,c.xb-c.xa+4,2*R+4,R+2); g.fillStyle='rgba(36,30,44,.9)'; g.fill(); g.lineWidth=picked?2:1; g.strokeStyle=picked?AR_COL.pick:'#4A4354'; g.stroke();
-      g.beginPath(); g.arc(x,y,R-1,0,Math.PI*2); g.fillStyle=T.col; g.fill();
-      g.fillStyle=AR_COL.ink; g.textAlign='center'; g.font='700 '+(T.glyph.length>1?9:11)+'px '+FONT; g.fillText(T.glyph,x,y+0.5);
-      if(c.tw){ g.font='600 '+K.font+'px '+FONT; g.fillStyle=AR_COL.cream; g.textAlign=c.left?'right':'left'; g.fillText(p.name,c.left?x-R-5:x+R+5,y+0.5); }
-      g.globalAlpha=1; p.box=[c.xa-4,y-R-4,c.xb+4,y+R+4]; info.shown++; if(!p.vis)info.behindShown++; }
-    g.textAlign='left'; }
-  /* FIND: the ring or the arrow. h = degrees to turn right (minus = left), v = degrees to tilt up (minus = down). */
+      var picked=(pn.sel===p)||(!!pn.find&&pn.find.place===p);
+      cand[picked?'unshift':'push']({p:p,q:q,picked:picked}); });      /* pn.pl is sorted near to far, so cand is too; the picked one goes to the front */
+    cand.forEach(function(c){ var p=c.p, it={p:p,members:[p],x:c.q[0],gy:c.q[1],k:c.picked?1:1-arFarPart(p.d)*(1-K.small),picked:c.picked,hid:!p.vis,dist:arPinsDist(p.d)};
+      words(it,p.name); if(arPinsFit(L,it,W)){ L.items.push(it); return; }
+      if(p.short){ words(it,p.short); if(arPinsFit(L,it,W)){ L.items.push(it); return; } }      /* a base area: its short name when it is busy */
+      if(!p.list){ var t=null, bd=K.mergePx; L.items.forEach(function(u){ var dx=Math.abs(u.x-it.x); if(!u.p.list&&dx<=bd){ bd=dx; t=u; } });
+        if(t){ t.members.push(p); if(c.picked)t.picked=true; words(t,t.members.length+' places'); var sp=arPinsSpan(t.x,t.k,t.w,t.dir,t.near);
+          if(!arPinsFree(L,t,t.row,sp[0],sp[1],W)){ words(t,''); sp=arPinsSpan(t.x,t.k,t.w,t.dir,t.near); }      /* "3 places" has no room either: the number in the mark and the distance only */
+          t.xa=sp[0]; t.xb=sp[1]; info.inMerged++; return; } }
+      info.noRoom++; });
+    /* far ones first, so that a near pin is on top. ALL the thin lines first, then ALL the pills: a line never goes across a pill. */
+    var it, p, T, y, k, r, faded, top, rowH=24+K.rowGap, y0=pn.topH+K.top+12;
+    for(i=L.items.length-1;i>=0;i--){ it=L.items[i]; p=it.p; T=ARPIN_TYPE[p.type]; k=it.k; y=it.y=y0+it.row*rowH;
+      faded=it.hid&&o.hid==='faded'&&!it.picked; g.globalAlpha=faded?K.fade:1; top=it.picked?AR_COL.pick:(it.members.length>1||p.list)?AR_COL.cream:T.col; r=Math.max(2.6,3.5*k);
+      if(it.gy>y+12*k+2){ g.setLineDash(it.hid?[4,4]:[]); g.strokeStyle=AR_COL.ink; g.lineWidth=Math.max(2.2,3*k); g.beginPath(); g.moveTo(it.x,y+12*k); g.lineTo(it.x,it.gy); g.stroke();
+        g.strokeStyle=top; g.lineWidth=it.picked?2:Math.max(1,1.25*k); g.beginPath(); g.moveTo(it.x,y+12*k); g.lineTo(it.x,it.gy); g.stroke(); g.setLineDash([]); }
+      if(it.gy>pn.topH&&it.gy<H-pn.botH){ g.beginPath(); g.arc(it.x,it.gy,it.hid?r+1.5:r,0,Math.PI*2);
+        if(!it.hid){ g.fillStyle=AR_COL.cream; g.fill(); g.lineWidth=1.5; g.strokeStyle=AR_COL.ink; g.stroke(); } else { g.lineWidth=3.5; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=1.25; g.strokeStyle=AR_COL.cream; g.stroke(); }
+        if(it.picked&&!(pn.find&&pn.find.place===p)){ g.beginPath(); g.arc(it.x,it.gy,K.ringR,0,Math.PI*2); g.lineWidth=6; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=3; g.strokeStyle=AR_COL.pick; g.stroke(); } } }      /* a tapped pin: the yellow ring on its place (Find draws its own ring below) */
+    g.globalAlpha=1; g.textBaseline='middle';
+    for(i=L.items.length-1;i>=0;i--){ it=L.items[i]; p=it.p; T=ARPIN_TYPE[p.type]; k=it.k; y=it.y; var n=it.members.length, dir=it.dir, x0=dir>0?-it.near:-(it.w-it.near), wc=n>1?it.members.some(function(m){ return m.wc; }):p.wc;
+      g.globalAlpha=(it.hid&&o.hid==='faded'&&!it.picked)?K.fade:1;
+      g.save(); g.translate(it.x,y); g.scale(k,k);
+      arPinsRR(g,x0,-12,it.w,24,12); g.fillStyle=AR_COL.cream; g.fill();
+      if(it.picked){ g.lineWidth=4.6; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=2.2; g.strokeStyle=AR_COL.pick; g.stroke(); } else { g.lineWidth=1.5; g.strokeStyle=AR_COL.ink; g.stroke(); }
+      g.textAlign='center';
+      if(n>1){ g.beginPath(); g.arc(0,0,9,0,Math.PI*2); g.fillStyle=AR_COL.ink; g.fill(); g.fillStyle=AR_COL.cream; g.font='700 11px '+FONT; g.fillText(String(n),0,0.5); }      /* close places as one pin: a dark mark with their number */
+      else if(p.list){ }                                                /* a base area: NO mark, only its name and distance (Tanner, Dec 4 2026: "I think no symbol") */
+      else { g.beginPath(); g.arc(0,0,9,0,Math.PI*2); g.fillStyle=T.col; g.fill(); g.lineWidth=1.2; g.strokeStyle=AR_COL.ink; g.stroke();
+        if(T.icon==='WC'){ g.fillStyle=T.ic; g.font='700 8px '+FONT; g.fillText('WC',0,0.5); } else arPinsIcon(g,T.icon,0,0,12.6,T.ic); }
+      if(wc){ g.beginPath(); g.arc(-dir*5.6,-5.6,3.6,0,Math.PI*2); g.fillStyle=ARPIN_WC; g.fill(); g.lineWidth=1.2; g.strokeStyle=AR_COL.ink; g.stroke(); }      /* the blue dot: restrooms here */
+      g.fillStyle=AR_COL.ink;
+      if(dir>0){ g.textAlign='left'; if(it.name){ g.font=FN; g.fillText(it.name,it.tx,0.5); } g.font=FD; g.fillText(it.dist,it.tx+(it.name?it.wn+6:0),0.5); }
+      else { g.textAlign='right'; g.font=FD; g.fillText(it.dist,-it.tx,0.5); if(it.name){ g.font=FN; g.fillText(it.name,-it.tx-it.wd-6,0.5); } }
+      g.restore();
+      var pad=Math.max(4,(32-24*k)/2); it.box=[it.xa-4,y-12*k-pad,it.xb+4,y+12*k+pad];      /* where a tap counts: at least 32 tall, also for a small far pin */
+      info.shown++; if(n>1)info.merged++; if(it.hid)info.behindShown++; }
+    g.globalAlpha=1; g.textAlign='left'; }
+  pn.items=L.items;
+  /* FIND: the ring or the arrow. h = degrees to turn right (minus = left), v = degrees to tilt up (minus = down): they place the arrow. */
   info.find=null;
   if(pn.find){ var t3=pn.find.pt, xc=t3[0]*B.r[0]+t3[1]*B.r[1]+t3[2]*B.r[2], yc=t3[0]*B.u[0]+t3[1]*B.u[1]+t3[2]*B.u[2], zc=t3[0]*B.f[0]+t3[1]*B.f[1]+t3[2]*B.f[2];
-    /* The middle of the camera's view is the middle of the SCREEN, but the top and bottom bars cover part of the screen (a lot of
-       it when the Pins panel is open). So the words guide the thing to the middle of the part you can SEE, between the bars
-       (mx, my): h and v are the turn and the tilt that are still to do for that. Found by the test on Dec 4 2026: with the
-       panel open, a thing in the middle of the screen was under the panel. */
+    /* The top and bottom bars cover part of the screen (a lot of it when the Pins panel is open). So the arrow guides the
+       thing to the middle of the part you can SEE, between the bars (mx, my). */
     var m=22, ya=pn.topH+m, yb=H-pn.botH-m, mx=W/2, my=(ya+yb)/2;
     var h=(Math.atan2(xc,zc)-Math.atan((mx-cx)/F))*180/Math.PI, v=(Math.atan2(yc,Math.sqrt(xc*xc+zc*zc))-Math.atan((cy-my)/F))*180/Math.PI, q3=arProject(B,F,cx,cy,t3[0],t3[1],t3[2]);
-    var inside=!!q3&&q3[0]>=m&&q3[0]<=W-m&&q3[1]>=ya&&q3[1]<=yb, words;
-    if(inside){ g.beginPath(); g.arc(q3[0],q3[1],K.ringR,0,Math.PI*2); g.lineWidth=6; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=3; g.strokeStyle=AR_COL.pick; g.stroke();
-      words='In the yellow ring · '+arPinsDist(pn.find.d)+(pn.find.vis?'':' · behind a ridge'); }
-    else { var dx=h, dy=-v, n=Math.hypot(dx,dy)||1; dx/=n; dy/=n; var s=Math.min((W/2-40)/Math.abs(dx||1e-9),((yb-ya)/2-18)/Math.abs(dy||1e-9)), ex=mx+dx*s, ey=my+dy*s;
-      g.translate(ex,ey); g.rotate(Math.atan2(dy,dx)); g.beginPath(); g.moveTo(22,0); g.lineTo(-12,-17); g.lineTo(-4,0); g.lineTo(-12,17); g.closePath(); g.lineWidth=5; g.strokeStyle=AR_COL.ink; g.stroke(); g.fillStyle=AR_COL.pick; g.fill();
-      words='Turn '+(h<0?'left ':'right ')+Math.abs(h).toFixed(0)+'°'+(Math.abs(v)>=3?', tilt '+(v>0?'up ':'down ')+Math.abs(v).toFixed(0)+'°':'')+' · '+arPinsDist(pn.find.d)+(pn.find.vis?'':' · behind a ridge'); }
-    info.find={inside:inside,h:h,v:v,words:words};
-    if(words!==pn.words&&(pn.tick%K.wordsEvery===0||!pn.words)){ pn.words=words; $('ar-nm').textContent=pn.find.name; $('ar-sub').textContent=words; $('ar-pop').style.display='flex'; } }
+    var inside=!!q3&&q3[0]>=m&&q3[0]<=W-m&&q3[1]>=ya&&q3[1]<=yb;
+    if(inside){ g.beginPath(); g.arc(q3[0],q3[1],K.ringR,0,Math.PI*2); g.lineWidth=6; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=3; g.strokeStyle=AR_COL.pick; g.stroke(); }
+    else { var dx=h, dy=-v, nn=Math.hypot(dx,dy)||1; dx/=nn; dy/=nn; var s=Math.min((W/2-40)/Math.abs(dx||1e-9),((yb-ya)/2-18)/Math.abs(dy||1e-9)), ex=mx+dx*s, ey=my+dy*s;
+      g.translate(ex,ey); g.rotate(Math.atan2(dy,dx)); g.beginPath(); g.moveTo(22,0); g.lineTo(-12,-17); g.lineTo(-4,0); g.lineTo(-12,17); g.closePath(); g.lineWidth=5; g.strokeStyle=AR_COL.ink; g.stroke(); g.fillStyle=AR_COL.pick; g.fill(); }
+    info.find={inside:inside,h:h,v:v}; }
   g.restore(); pn.info=info; }
 
 /* snap.js — RUN ENDS THAT TOUCH.   (Nov 30 2026)
