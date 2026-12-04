@@ -496,6 +496,7 @@ function start(){
   });
   map.on('click',function(ev){
     if(typeof edClick==='function'&&edClick(ev))return;      /* edit mode takes the tap first */
+    if(typeof arMapTap==='function'&&arMapTap(ev))return;    /* the camera view asked "tap the map where you stand" (src/ar.js, Dec 4 2026) */
     if(S3ON)s3Close();                                        /* a tap on the map ends a search */
     var p=ev.point, box=[[p.x-10,p.y-10],[p.x+10,p.y+10]];
     var hits=map.queryRenderedFeatures(box,{layers:['runs-hit','lifts-hit']});
@@ -2405,7 +2406,7 @@ function edShapeIt(){ var f=ED.pending; if(!f||!f.geometry||f.geometry.type!=='L
    build steps: 04-app-build/3d/ar/AR-VIEW-BUILD-PLAN.md.
 
    HOW IT WORKS, IN ONE PARAGRAPH
-   The phone's position comes from GPS (or "Top of <lift>"). The ground comes from the hill's own 3D file
+   The phone's position comes from GPS (or a tap on the 3D map: "Tap my place on the map", Dec 4 2026). The ground comes from the hill's own 3D file
    (terrain.pmtiles, the same one the 3D map uses). For each point of each line the page checks one time if the
    ground hides it from your eyes. Then, for every picture, it reads where the phone points (the motion sensor)
    and puts each visible point on the screen with the same maths a camera uses. The compass is used ONE time, for
@@ -2603,11 +2604,11 @@ async function arOpen(){
   var el=document.createElement('div'); el.id='ar';
   /* &arat=<lat>,<lon> on the page's address: a fixed place to stand (for a photo from a known spot, such as a webcam on a roof) */
   var at=null, atm=/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(Q.get('arat')||''); if(atm)at={lat:+atm[1],lon:+atm[2]};
-  var zs=MAN.zones.filter(function(z){ return z.level!=='mountain'; }), lifts=MAN.lifts.filter(function(l){ return l.top&&(NAMES.lifts[l.ref_id]||{}).status!=='proposed'; }).map(function(l){ return {ref:l.ref_id,name:(NAMES.lifts[l.ref_id]||{}).name||l.name||'lift'}; }).sort(function(a,b){ return a.name.localeCompare(b.name); });
+  var zs=MAN.zones.filter(function(z){ return z.level!=='mountain'; });   /* Dec 4 2026: the "Top of <lift>" list is gone (Tanner: "the AR's 'top of xyz lift' actually aren't super helpful, so remove those from the app") */
   el.innerHTML='<video playsinline muted autoplay></video><img alt="" style="display:none"><canvas></canvas>'
    +'<div id="ar-top"><button class="zx" id="ar-x" aria-label="Close the camera view">&#10005;</button>'
    +'<select id="ar-zone" aria-label="Area"><option value="">All areas</option>'+zs.map(function(z){ return '<option value="'+esc(z.id)+'">'+esc(zoneName(z.id))+'</option>'; }).join('')+'</select>'
-   +'<select id="ar-pos" aria-label="Where you stand"><option value="gps">My GPS position</option>'+(at?'<option value="at">Place from the link</option>':'')+lifts.map(function(l){ return '<option value="'+esc(l.ref)+'">Top of '+esc(l.name)+'</option>'; }).join('')+'</select></div>'
+   +'<select id="ar-pos" aria-label="Where you stand"><option value="gps">My GPS position</option>'+(at?'<option value="at">Place from the link</option>':'')+'<option value="tap">Tap my place on the map</option>'+(AR_TAP?'<option value="tapped">The place I tapped</option>':'')+'</select></div>'
    +'<div id="ar-pop"><div><b id="ar-nm"></b><small id="ar-sub"></small><button id="ar-popx" aria-label="Clear the selection">&#10005;</button></div></div>'
    +'<div id="ar-bot">'+arTuneHtml()+'<button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-lk" style="display:none"></button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><button class="arb" id="ar-tn">Tune</button><input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
   document.body.appendChild(el);
@@ -2615,13 +2616,14 @@ async function arOpen(){
   AR={el:el,video:el.querySelector('video'),img:el.querySelector('img'),cv:el.querySelector('canvas'),say:$('ar-say'),media:'none',motion:motion,
       sens:null,yaw0:null,yaw:0,pitch:0,fov:fov,eye:AR_KNOB.eyeM,at:at,tune:false,frozen:null,lock:false,zoom:1,panX:0,panY:0,zone:ZONE||'',posMode:'gps',P:null,lines:null,sky:null,sel:null,selSet:{},fs:null,us:null,ptr:{},W:0,H:0,dpr:1};
   AR.g=AR.cv.getContext('2d'); $('ar-zone').value=AR.zone; if($('ar-zone').value!==AR.zone){ AR.zone=''; $('ar-zone').value=''; }
-  $('ar-x').onclick=arClose; $('ar-popx').onclick=function(){ arSelect(null); };
+  $('ar-x').onclick=arClose; $('ar-popx').onclick=function(){ if(typeof arPinsClear==='function')arPinsClear(); arSelect(null); };
   $('ar-zone').onchange=function(){ AR.zone=this.value; arZoneMark(); };
   $('ar-pos').onchange=function(){ arPosPick(this.value); };
   $('ar-fz').onclick=arFreeze; $('ar-ph').onclick=function(){ $('ar-file').click(); }; $('ar-file').onchange=arPhoto;
   $('ar-rs').onclick=function(){ AR.yaw=0; AR.pitch=0; arZoomSet(1,0,0); arFaceHill(); arSay(); };
   $('ar-lk').onclick=arLockToggle; arLockShow();
   $('ar-tn').onclick=arTuneToggle; arTuneWire();
+  if(typeof arPinsInit==='function')arPinsInit();   /* place pins and Find, a test (src/arpins.js, Dec 4 2026) */
   arSize(); AR.onSize=function(){ arSize(); }; window.addEventListener('resize',AR.onSize);
   arPointers(); arSensors(); arCamera(); arSay('Reading the ground…');
   AR.raf=requestAnimationFrame(arFrame);
@@ -2634,7 +2636,7 @@ function arClose(){
   if(A.stream)A.stream.getTracks().forEach(function(t){ t.stop(); });
   if(A.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(A.watch);
   window.removeEventListener('resize',A.onSize); window.removeEventListener('deviceorientation',A.onRel,true); window.removeEventListener('deviceorientationabsolute',A.onAbs,true);
-  if(A.photoUrl)URL.revokeObjectURL(A.photoUrl); A.el.remove();
+  if(A.photoUrl)URL.revokeObjectURL(A.photoUrl); A.el.remove(); var pb=$('ar-pickbar'); if(pb)pb.remove();
 }
 function arSize(){ var A=AR; A.W=A.el.clientWidth; A.H=A.el.clientHeight; A.dpr=Math.min(window.devicePixelRatio||1,2); A.cv.width=Math.round(A.W*A.dpr); A.cv.height=Math.round(A.H*A.dpr); arZoomSet(A.zoom||1,A.panX||0,A.panY||0); arPopPos(); }
 
@@ -2694,18 +2696,44 @@ function arFaceHill(){ var A=AR; if(!A||!A.P)return; var an=arAngles(); if(!an.f
   var e=(c[0]-A.P.lon)*A.P.kx, n=(c[1]-A.P.lat)*A.P.ky; if(Math.abs(e)+Math.abs(n)<200)return; A.yaw=-Math.atan2(e,n)*180/Math.PI; A.fs=null; }
 
 /* ---- where you stand ---- */
-function arPosPick(v){ var A=AR; if(!A||!AR_DEM)return; A.posMode=v; $('ar-pos').value=v;
+function arPosPick(v){ var A=AR; if(!A||!AR_DEM)return;
+  if(v==='tap'){ arTapStart(); return; }                                                         /* a tap on the 3D map says where you stand (arTapStart, below) */
+  A.posMode=v; $('ar-pos').value=v;
   if(v==='at'){ if(A.at)arSetPos(A.at.lon,A.at.lat); return; }                                   /* the place from the page's address (&arat=) */
-  if(v!=='gps'){ var l=MAN.lifts.filter(function(x){ return x.ref_id===v; })[0]; if(l&&l.top)arSetPos(l.top[0],l.top[1]); return; }
+  if(v==='tapped'){ if(AR_TAP)arSetPos(AR_TAP.lon,AR_TAP.lat); return; }                         /* the place you tapped before */
   if(A.gps&&arPlace(AR_DEM,A.gps.lon,A.gps.lat)){ arSetPos(A.gps.lon,A.gps.lat); return; }
-  if(!navigator.geolocation){ arSay('No GPS on this device. Pick "Top of" a lift at the top right.'); return; }
-  if(A.watch!=null){ arSay(A.gps?'GPS says you are not on this hill. Pick "Top of" a lift at the top right.':'Waiting for GPS…'); return; }
+  if(!navigator.geolocation){ arSay('No GPS on this device. Choose "Tap my place on the map" at the top right.'); return; }
+  if(A.watch!=null){ arSay(A.gps?'GPS says you are not on this hill. Choose "Tap my place on the map" at the top right.':'Waiting for GPS…'); return; }
   arSay('Waiting for GPS…');
   A.watch=navigator.geolocation.watchPosition(function(p){ if(!AR)return; A.gps={lon:p.coords.longitude,lat:p.coords.latitude,acc:p.coords.accuracy}; if(A.posMode!=='gps')return;
-      if(!arPlace(AR_DEM,A.gps.lon,A.gps.lat)){ arSay('GPS says you are not on this hill. Pick "Top of" a lift at the top right.'); return; }
+      if(!arPlace(AR_DEM,A.gps.lon,A.gps.lat)){ arSay('GPS says you are not on this hill. Choose "Tap my place on the map" at the top right.'); return; }
       if(!A.P||distM([A.P.lon,A.P.lat],[A.gps.lon,A.gps.lat])>AR_KNOB.moveM)arSetPos(A.gps.lon,A.gps.lat); },
-    function(){ if(AR&&A.posMode==='gps')arSay('No GPS position. Pick "Top of" a lift at the top right.'); },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+    function(){ if(AR&&A.posMode==='gps')arSay('No GPS position. Choose "Tap my place on the map" at the top right.'); },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
+/* ---- YOUR PLACE BY A TAP ON THE MAP (Dec 4 2026) ----
+   Tanner: "When GPS is off, let people tap where they are on the mountain." It takes the place of the "Top of <lift>"
+   list ("the AR's 'top of xyz lift' actually aren't super helpful, so remove those from the app").
+   "Tap my place on the map" in the where-you-stand list: the camera view hides (it is not closed: the camera keeps
+   running), a bar says "Tap the map where you stand", and the next tap on the 3D map is your place. The 3D map gives
+   the tap as a position on the ground (the map engine works that out with the terrain). Then the camera view comes back
+   and stands there. AR_TAP keeps the place while the page is open; the list then has "The place I tapped" too.
+   The 3D map's own tap handler (3d.template.html) asks arMapTap() first, so this tap does not also pick a run. */
+var AR_TAP=null;
+function arTapStart(){ var A=AR; if(!A||A.picking)return; A.picking=true; A.el.style.visibility='hidden'; $('ar-pos').value=A.posMode;
+  var b=document.createElement('div'); b.id='ar-pickbar';
+  b.style.cssText='position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);z-index:31;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--pr-ink);color:var(--pr-cream);font:600 14px var(--pr-font-app);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 12px';
+  b.innerHTML='<span>Tap the map where you stand.</span><button id="ar-pickx" style="font:600 13px var(--pr-font-app);padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);cursor:pointer">Cancel</button>';
+  document.body.appendChild(b); $('ar-pickx').onclick=function(){ arTapEnd(null,null); }; }
+/* arMapTap() - the 3D map was tapped. true = the camera view took the tap (it had asked where you stand). */
+function arMapTap(ev){ if(!AR||!AR.picking)return false; var ll=ev&&ev.lngLat; if(ll)arTapEnd(ll.lng,ll.lat); return true; }
+/* arTapEnd() - a place was tapped (or Cancel: lon is null). The camera view comes back. A place off the hill's map is refused. */
+function arTapEnd(lon,lat){ var A=AR, b=$('ar-pickbar'); if(b)b.remove(); if(!A)return; A.picking=false; A.el.style.visibility=''; var s=$('ar-pos');
+  if(lon==null){ s.value=A.posMode; return; }
+  if(!AR_DEM||!arPlace(AR_DEM,lon,lat)){ s.value=A.posMode; arSay('That place is off this hill\'s map. Choose "Tap my place on the map" again.'); return; }
+  AR_TAP={lon:lon,lat:lat};
+  if(!s.querySelector('option[value="tapped"]')){ var o=document.createElement('option'); o.value='tapped'; o.textContent='The place I tapped'; s.appendChild(o); }
+  A.posMode='tapped'; s.value='tapped'; arSetPos(lon,lat); }
+
 /* arSetPos() — you stand HERE: work out, one time, which points of which lines the ground lets you see */
 function arSetPos(lon,lat,keep){ var A=AR, D=AR_DEM, P=arPlace(D,lon,lat,A.eye); if(!P){ arSay('That place is off this hill\'s map.'); return; }
   A.P=P; var L=[];
@@ -2715,6 +2743,7 @@ function arSetPos(lon,lat,keep){ var A=AR, D=AR_DEM, P=arPlace(D,lon,lat,A.eye);
   (MAN.areas||[]).forEach(function(a){ if(a.kind==='zone')return; var ring=(GEOM.areas||{})[a.id]; if(!ring)return; add('area:'+a.id,'area',[a.zone||a.parent],AR_COL[a.kind]||AR_COL.area,ring.concat([ring[0]])); });
   A.lines=L; A.sky=arSkyline(D,P); A.fs=null; arZoneMark(); if(!keep)arFaceHill();   /* keep: only the height changed, so the view stays where it is */
   var seen=L.filter(function(x){ return !x.off; }).length; arSay(seen?'':'No run or lift of this area can be seen from here.');
+  if(typeof arPinsPlace==='function')arPinsPlace();   /* the pin test works out the places from here (src/arpins.js) */
 }
 function arZoneMark(){ var A=AR; if(!A.lines)return; A.lines.forEach(function(L){ L.off=!!A.zone&&L.zones.indexOf(A.zone)<0; }); if(A.sel&&!A.lines.some(function(L){ return !L.off&&A.selSet[L.ref]; }))arSelect(null); }
 
@@ -2746,7 +2775,10 @@ function arPointers(){ var A=AR, c=A.cv;
     else if(n===1&&p.moved){ A.yaw+=Math.atan(dx/F)*180/Math.PI; A.pitch+=Math.atan(dy/F); if(A.pitch>1.4)A.pitch=1.4; if(A.pitch<-1.4)A.pitch=-1.4; A.fs=null; } });
   function up(e){ var p=A.ptr[e.pointerId]; if(!p)return; delete A.ptr[e.pointerId];
     if(A.pinch&&Object.keys(A.ptr).length<2){ A.pinch=0; try{ localStorage.setItem('pr-ar-fov',A.fov.toFixed(1)); }catch(x){} }
-    if(e.type==='pointerup'&&!p.moved&&Date.now()-p.t<600&&A.lines){ var r=c.getBoundingClientRect(), k=arPick(A.lines,e.clientX-r.left,e.clientY-r.top,AR_KNOB.tapPx); if(k>=0)arSelect(A.lines[k].ref); } }
+    if(e.type==='pointerup'&&!p.moved&&Date.now()-p.t<600&&A.lines){ var r=c.getBoundingClientRect(), tx=e.clientX-r.left, ty=e.clientY-r.top;
+      if(typeof arPinsTap==='function'&&arPinsTap(tx,ty))return;                    /* the tap was on a place pin (src/arpins.js) */
+      if(typeof arPinsLineDim==='function'&&arPinsLineDim()===0)return;             /* the pin test took the run lines off: no line to pick */
+      var k=arPick(A.lines,tx,ty,AR_KNOB.tapPx); if(k>=0){ if(typeof arPinsClear==='function')arPinsClear(); arSelect(A.lines[k].ref); } } }
   c.addEventListener('pointerup',up); c.addEventListener('pointercancel',up);
 }
 /* the long side of the camera picture (or photo) as it is shown, in screen pixels: the picture is scaled to COVER the screen */
@@ -2785,11 +2817,13 @@ function arDraw(){ var A=AR, g=A.g, W=A.W, H=A.H; g.setTransform(A.dpr,0,0,A.dpr
   /* MERGED LINES (Tanner, Nov 30 2026: "a merged line doesn't show the halo around the end of the line segment"): every line has a
      light edge (the halo) under its colour. ALL halos are drawn first, then ALL colours, so a halo is never on top of a colour:
      a run that joins another run flows into it. halo = true draws the edges, halo = false the colours. */
-  function stroke(sel,halo){ paths.forEach(function(x){ var L=x[0], isSel=!!A.selSet[L.ref]; if(isSel!==sel)return; var f=sel?0:x[2]*far, w=Math.max(0.7,(L.kind==='run'?AR_KNOB.lineW:AR_KNOB.lineW-0.5)*(1-0.8*f)), light=(L.col===AR_COL.area||L.col===AR_COL.bootpack);
-    g.globalAlpha=((anySel&&!sel)?0.4:1)*(1-0.5*f);
+  var DIM=(typeof arPinsLineDim==='function')?arPinsLineDim():1;   /* the pin test: 1 = full, 0.35 = dim, 0 = off. A picked line is always full. The ridge line is not changed: you line up by it. */
+  function stroke(sel,halo){ if(!sel&&DIM===0)return; paths.forEach(function(x){ var L=x[0], isSel=!!A.selSet[L.ref]; if(isSel!==sel)return; var f=sel?0:x[2]*far, w=Math.max(0.7,(L.kind==='run'?AR_KNOB.lineW:AR_KNOB.lineW-0.5)*(1-0.8*f)), light=(L.col===AR_COL.area||L.col===AR_COL.bootpack);
+    g.globalAlpha=((anySel&&!sel)?0.4:1)*(1-0.5*f)*(sel?1:DIM);
     if(halo){ g.strokeStyle=sel?AR_COL.pick:(light?AR_COL.ink:AR_COL.cream); g.lineWidth=w+(sel?6:2.5)*(1-0.75*f); } else { g.strokeStyle=L.col; g.lineWidth=w; }
     g.stroke(x[1]); }); g.globalAlpha=1; }
   stroke(false,true); stroke(false,false); stroke(true,true); stroke(true,false);   /* the picked run last, so it is on top */
+  if(typeof arPinsDraw==='function')arPinsDraw(g,B,F,cx,cy,W,H);   /* place pins and Find, a test (src/arpins.js): on top of the lines */
   if(A.tune&&(A.tick=(A.tick||0)+1)%6===0)arTuneSync();   /* the Tune panel's numbers follow a drag, a pinch and the motion sensor */
 }
 
@@ -2833,6 +2867,263 @@ function arTuneWire(){ var box=$('ar-tune');
 
 /* for the maths test (node _work/tests/test_ar_math.js): the page itself never uses this line */
 if(typeof module!=='undefined'&&module.exports)module.exports={AR_KNOB:AR_KNOB,arLon2x:arLon2x,arLat2y:arLat2y,arDemAssemble:arDemAssemble,arElev:arElev,arPlace:arPlace,arVisible:arVisible,arSkyline:arSkyline,arLine:arLine,arBasis:arBasis,arProject:arProject,arFocalPx:arFocalPx,arFarPart:arFarPart,arPick:arPick};
+
+/* arpins-places.js - MADE BY _work\ar-sample\make_arpins_places.py from 03-research\places\<hill>-places.xlsx.
+   Do not edit by hand: change the spreadsheet and run the script again. Only rows with Status exact or ok are here.
+   The places of the camera view's pin test (arpins.js). Hills: winterpark. */
+var ARPIN_PLACES={"winterpark":[{"type":"food","name":"Back-Country Grill","lat":39.917814,"lon":-105.783891},{"type":"food","name":"Bradley's Chicken Shack","lat":39.886937,"lon":-105.763484},{"type":"food","name":"Clubcar","lat":39.875003,"lon":-105.760915},{"type":"food","name":"Coffee & Tea Market","lat":39.88648,"lon":-105.762601},{"type":"food","name":"Derailer","lat":39.887219,"lon":-105.763453},{"type":"food","name":"Doc's Roadhouse","lat":39.886097,"lon":-105.762332},{"type":"food","name":"Fraser Valley Hot Dog","lat":39.918058,"lon":-105.784081},{"type":"food","name":"Goody's","lat":39.884683,"lon":-105.762465},{"type":"food","name":"Lime","lat":39.884994,"lon":-105.762524},{"type":"food","name":"Lunch Rock","lat":39.85797,"lon":-105.773248,"also":["bar"]},{"type":"food","name":"Mary Jane Cafe","lat":39.875134,"lon":-105.76106},{"type":"food","name":"Mexicali Taco Co.","lat":39.884206,"lon":-105.761953},{"type":"food","name":"Moffat Market","lat":39.887089,"lon":-105.763217},{"type":"food","name":"Pizza Pedal'r","lat":39.884868,"lon":-105.762526},{"type":"food","name":"Pow Pow Donuts","lat":39.886842,"lon":-105.763195},{"type":"food","name":"Snoasis","lat":39.885726,"lon":-105.776574,"also":["bar"]},{"type":"food","name":"Star of India","lat":39.917595,"lon":-105.785073},{"type":"food","name":"Starbucks","lat":39.885281,"lon":-105.762477},{"type":"food","name":"Stoney's Bar & Grill","lat":39.88445,"lon":-105.761921},{"type":"food","name":"Sundog Taproom","lat":39.885933,"lon":-105.762075},{"type":"food","name":"Sunspot","lat":39.874896,"lon":-105.776016,"also":["bar"]},{"type":"food","name":"The Ditch on 40","lat":39.917775,"lon":-105.783894},{"type":"food","name":"The Perk","lat":39.917384,"lon":-105.78362},{"type":"food","name":"The Sushi Bar","lat":39.917602,"lon":-105.784913},{"type":"food","name":"Waffle Cabin","lat":39.88419,"lon":-105.762287},{"type":"bar","name":"Doc's Roadhouse","lat":39.886116,"lon":-105.762352},{"type":"bar","name":"Pepperonis","lat":39.875103,"lon":-105.760894},{"type":"bar","name":"Vertical Bistro & Tap","lat":39.884813,"lon":-105.762212},{"type":"restroom","name":"Restroom","lat":39.87019,"lon":-105.759226},{"type":"restroom","name":"Restroom","lat":39.901596,"lon":-105.778234},{"type":"restroom","name":"Restroom","lat":39.90327,"lon":-105.779254},{"type":"restroom","name":"Restroom","lat":39.903325,"lon":-105.778163},{"type":"restroom","name":"Restroom","lat":39.904402,"lon":-105.778436},{"type":"restroom","name":"Restroom","lat":39.864808,"lon":-105.749621},{"type":"restroom","name":"Restroom","lat":39.83113,"lon":-105.756667},{"type":"hut","name":"Broome Hut","lat":39.826386,"lon":-105.783295},{"type":"peak","name":"Parsenn Bowl","lat":39.843862,"lon":-105.783114},{"type":"peak","name":"Twin Cones","lat":39.837209,"lon":-105.786396}]};
+
+/* ====================== PLACE PINS ON THE CAMERA VIEW - A TEST (Dec 4 2026) ======================
+   WHAT THIS IS (plain words)
+   In the camera view (src/ar.js) a PIN is drawn for each place of the hill: food, bars, restrooms, huts, peaks, ski
+   patrol. The pin sits in a row at the top of the picture, straight above the place. A thin line comes down from the
+   pin to the place. A "Pins" button opens a panel of choices, so the look can be tried on the hill with a real phone.
+   "Find" takes a name (a run, a lift or a place) and shows which way to turn the phone: a yellow arrow at the edge of
+   the picture and words ("Turn left 40°"). When the thing is in the picture a yellow ring is on it.
+
+   WHY (Tanner, Dec 4 2026)
+   "I want those on camera view to be more of a pin with a thin line coming down, with the pin aligned to the top of
+    the camera frame (kind of like the PeakFinder App)"
+   "I also want to explore search in the AR tool, find a run/poi/lift and the it shows you where to point your phone."
+   "I think the pins decisions are going to need a real-time mobile tool. I'll be in winter park tomorrow to test."
+   "I want ski patrol locations (maybe all locations?) to be a toggle."     -> each type has its own on / off button.
+   The first try was a page for the desk, on a photo: _work\ar-sample\pin-test.template.html. The drawing rules here
+   are the same as there.
+
+   WHO SEES IT
+   ARPIN_ADMIN_ONLY = true: only a phone with admin on (More tab, five taps on the version line), and only on a hill
+   that has places in ARPIN_PLACES (today: Winter Park, the test hill). Everybody else sees no "Pins" button, no
+   pins and no Find. This is a TEST: none of the choices is decided.
+
+   THE PLACES
+   ARPIN_PLACES is in the file arpins-places.js, beside this file. It is MADE by
+   _work\ar-sample\make_arpins_places.py from the spreadsheet 03-research\places\<hill>-places.xlsx (only rows whose
+   Status is "exact" or "ok": Tanner, Dec 4 2026: "the app will only show exact locations"). Do not edit it by hand.
+
+   HOW IT GETS INTO THE PAGE
+   build_viewer.py pastes arpins-places.js and this file into 3d.html at the marker ARPINS_JS. ar.js calls five
+   functions of this file, each only "if it exists": arPinsInit (the view opens), arPinsPlace (you stand at a new
+   place), arPinsDraw (each picture), arPinsTap (a tap), arPinsClear (the X), and arPinsLineDim (how strong the run
+   lines are). Take this file out of the build and the camera view is as it was.
+
+   TO TAKE THE TEST OUT: in build_viewer.py paste an empty text at the marker (or remove the marker and the paste line).
+   TO GIVE IT TO THE CREW: not yet. First the choices, then real icons from the design system, then the places of the
+   nine trip hills in the hill files (not in this page). */
+
+/* ---------------- KNOBS: every number you may want to change ---------------- */
+var ARPIN_ADMIN_ONLY=true;
+var ARPIN_KNOB={
+  top:8,          /* the first row of pins is this far below the top bar, pixels */
+  rowH:28,        /* from one row of pins to the next */
+  r:10,           /* the radius of the round part of a pin */
+  gap:5,          /* two pins in one row keep this much space */
+  font:12,        /* the size of a name */
+  fade:0.5,       /* how see-through a "faded" pin is (1 = solid) */
+  skipNearM:30,   /* a place nearer than this is the place you stand on: no pin */
+  ringR:17,       /* Find: the radius of the yellow ring */
+  wordsEvery:6,   /* Find: the words are written again each 6 pictures (not each picture: that is slow) */
+  barsEvery:30    /* the heights of the top and bottom bars are measured again each 30 pictures */
+};
+/* THE TYPES OF PLACE: name in the data, word on the button, word for one of them, the letter in the pin, the colour.
+   The letters and colours are STAND-INS for this test (the app's icons come from the design system later). */
+var ARPIN_TYPES=[['food','Food','Food','F','#FFC53D'],['bar','Bars','Bar','B','#FF4D9D'],['restroom','Restrooms','Restroom','WC','#1E8FCB'],['hut','Huts','Hut','H','#1FC9B7'],['peak','Peaks','Peak','▲','#FBF6EC'],['patrol','Patrol','Ski patrol','+','#E5484D']];
+var ARPIN_TYPE={}; ARPIN_TYPES.forEach(function(t){ ARPIN_TYPE[t[0]]={many:t[1],one:t[2],glyph:t[3],col:t[4]}; });
+/* THE CHOICES, as the test starts. The phone keeps your choices (localStorage, the key below).
+     on     pins are drawn
+     hid    a place behind a ridge: 'hide' it, show it 'faded', or 'show' it the same
+     slack  a lodge is taller than its ground: a place counts as SEEN when the ground hides it by less than this (0, 10, 25 m)
+     names  'always' on the pin, or only after a 'tap'
+     rows   1, 2 or 3 rows of pins
+     crowd  two pins want one spot: 'hide' the far one, far one 'icons' (letter only), or 'overlap'
+     maxKm  a place farther than this gets no pin
+     runs   the run and lift lines: 'full', 'dim' or 'off' (the ridge line stays: you line up by it) */
+var ARPIN_START={on:true,hid:'faded',slack:25,names:'always',rows:2,crowd:'hide',maxKm:8,runs:'full'};
+var ARPIN_KEY='pr-ar-pins';
+var ARPIN_CSS='#ar-chips{flex:1 1 100%;order:-3;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#ar-chips::-webkit-scrollbar{display:none}'
+ +'#ar-chips button{flex:0 0 auto;font:600 12px var(--pr-font-app);padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);display:flex;align-items:center;gap:6px;min-height:30px;cursor:pointer}'
+ +'#ar-chips button.off{opacity:.45}#ar-chips i{width:10px;height:10px;border-radius:50%;display:inline-block}'
+ +'#ar-pins{flex:1 1 100%;order:-2;max-height:42vh;overflow-y:auto;-webkit-overflow-scrolling:touch}'
+ +'.app{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:3px 0}.apl{flex:0 0 84px;font:600 12px var(--pr-font-app);line-height:1.2}'
+ +'#ar .app .arb{padding:6px 10px;min-height:32px;font-size:12px}.app input[type=range]{flex:1 1 auto;min-width:0;height:30px;margin:0;accent-color:var(--pr-pink)}'
+ +'#ar-find{flex:1 1 auto;min-width:0;font:600 16px var(--pr-font-app);padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:var(--pr-ink);color:var(--pr-cream);-webkit-user-select:text;user-select:text}'
+ +'#ar-pinout{flex:1 1 100%;font-size:11px;line-height:1.3;-webkit-user-select:text;user-select:text}#ar-pop small{white-space:normal}';
+
+/* ---------------- 1. WHO MAY SEE IT, AND THE START ---------------- */
+function arPinsHave(){ return (typeof ARPIN_PLACES!=='undefined')&&!!ARPIN_PLACES&&!!ARPIN_PLACES[M]&&ARPIN_PLACES[M].length>0; }
+function arPinsAllowed(){ if(!arPinsHave())return false; if(!ARPIN_ADMIN_ONLY)return true;
+  var local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&Q.get('ar')==='1';
+  try{ return local||localStorage.getItem('admin')==='1'; }catch(e){ return local; } }
+/* arPinsInit() - the camera view just opened: put the "Pins" button, the row of type buttons and the panel of choices into its bottom bar */
+function arPinsInit(){ var A=AR; if(!A||!arPinsAllowed())return;
+  var o={types:{}}, k; for(k in ARPIN_START)o[k]=ARPIN_START[k]; ARPIN_TYPES.forEach(function(t){ o.types[t[0]]=true; });
+  try{ var s=JSON.parse(localStorage.getItem(ARPIN_KEY)||'null');      /* the choices this phone kept from the last time */
+    if(s){ for(k in ARPIN_START)if(typeof s[k]===typeof ARPIN_START[k])o[k]=s[k]; if(s.types)ARPIN_TYPES.forEach(function(t){ if(s.types[t[0]]===false)o.types[t[0]]=false; }); } }catch(e){}
+  A.pin={o:o,pl:[],off:0,findable:[],find:null,sel:null,info:{},open:false,tick:0,words:'',topH:0,botH:0};
+  if(!$('arpin-css')){ var st=document.createElement('style'); st.id='arpin-css'; st.textContent=ARPIN_CSS; document.head.appendChild(st); }
+  var bot=$('ar-bot'), chips=document.createElement('div'), panel=document.createElement('div'), btn=document.createElement('button');
+  chips.id='ar-chips'; panel.id='ar-pins'; panel.style.display='none'; panel.innerHTML=arPinsHtml();
+  btn.className='arb'; btn.id='ar-pn'; btn.textContent='Pins'; btn.onclick=arPinsToggle;
+  bot.insertBefore(panel,bot.firstChild); bot.insertBefore(chips,bot.firstChild); bot.insertBefore(btn,$('ar-file'));
+  arPinsWire(); arPinsSync(); }
+function arPinsSeg(key,label,opts){ return '<div class="app"><span class="apl">'+label+'</span>'+opts.map(function(x){ return '<button class="arb" data-o="'+key+'" data-v="'+x[0]+'">'+x[1]+'</button>'; }).join('')+'</div>'; }
+function arPinsHtml(){ return arPinsSeg('on','Pins',[['1','On'],['0','Off']])
+  +arPinsSeg('hid','Behind a ridge',[['hide','Hide'],['faded','Faded'],['show','Same']])
+  +arPinsSeg('slack','Seen if hidden under',[['0','0 m'],['10','10 m'],['25','25 m']])
+  +arPinsSeg('names','Names',[['always','Always'],['tap','After a tap']])
+  +arPinsSeg('rows','Rows',[['1','1'],['2','2'],['3','3']])
+  +arPinsSeg('crowd','Crowding',[['hide','Hide far ones'],['icons','Letter only'],['overlap','Overlap']])
+  +'<div class="app"><span class="apl">How far</span><input type="range" id="ar-pkm" min="0.5" max="10" step="0.5" aria-label="How far, in kilometres"><span class="artv" id="ar-pkmv"></span></div>'
+  +arPinsSeg('runs','Run lines',[['full','Full'],['dim','Dim'],['off','Off']])
+  +'<div class="app"><span class="apl">Find</span><input type="text" id="ar-find" list="ar-findlist" placeholder="a run, a lift or a place" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Find a run, a lift or a place"><button class="arb" id="ar-findx">Clear</button><datalist id="ar-findlist"></datalist></div>'
+  +'<div class="app"><span id="ar-pinout"></span><button class="arb" id="ar-pcopy">Copy my choices</button></div>'; }
+function arPinsToggle(){ var pn=AR.pin; pn.open=!pn.open; $('ar-pins').style.display=pn.open?'':'none'; $('ar-pn').classList.toggle('on',pn.open); pn.tick=0; arPopPos(); }
+/* arPinsSync() - the buttons show the choices that are true now; the phone keeps them */
+function arPinsSync(){ var pn=AR&&AR.pin; if(!pn)return; var o=pn.o, bs=$('ar-pins').querySelectorAll('button[data-o]'), i, k, now;
+  for(i=0;i<bs.length;i++){ k=bs[i].getAttribute('data-o'); now=(k==='on')?(o.on?'1':'0'):String(o[k]); bs[i].classList.toggle('on',now===bs[i].getAttribute('data-v')); }
+  $('ar-pkm').value=o.maxKm; $('ar-pkmv').textContent=o.maxKm+' km';
+  $('ar-chips').style.display=o.on?'':'none';
+  $('ar-chips').innerHTML=ARPIN_TYPES.map(function(t){ var n=pn.pl.filter(function(p){ return p.types.indexOf(t[0])>=0; }).length; if(!n)return '';
+    return '<button data-t="'+t[0]+'" class="'+(o.types[t[0]]?'':'off')+'" aria-pressed="'+(o.types[t[0]]?'true':'false')+'"><i style="background:'+t[4]+'"></i>'+t[1]+' '+n+'</button>'; }).join('');
+  $('ar-pinout').textContent=arPinsText();
+  try{ localStorage.setItem(ARPIN_KEY,JSON.stringify(o)); }catch(e){}
+  pn.tick=0; arPopPos(); }
+var ARPIN_HID_W={hide:'hide it',faded:'show it faded',show:'show it the same'}, ARPIN_NAME_W={always:'always on the pin',tap:'only after a tap'}, ARPIN_CROWD_W={hide:'hide the far ones',icons:'far ones: letter only',overlap:'let them overlap'};
+/* arPinsText() - the choices as one line of words (the "Copy my choices" button), with where you stand and what the picture shows */
+function arPinsText(){ var pn=AR.pin, o=pn.o, i=pn.info||{}, on=ARPIN_TYPES.filter(function(t){ return o.types[t[0]]; }).map(function(t){ return t[1].toLowerCase(); });
+  return 'Pin test · '+M+(AR.P?' · at '+AR.P.lat.toFixed(5)+', '+AR.P.lon.toFixed(5):'')+' · Pins: '+(o.on?'on':'off')+' · Behind a ridge: '+ARPIN_HID_W[o.hid]+' · Seen if hidden under: '+o.slack+' m · Names: '+ARPIN_NAME_W[o.names]
+    +' · Rows: '+o.rows+' · Crowding: '+ARPIN_CROWD_W[o.crowd]+' · How far: '+o.maxKm+' km · Lines: '+o.runs+' · Types on: '+(on.join(', ')||'none')
+    +(i.inDir!=null?' · In the picture now: '+i.shown+' pins of '+i.inDir+' places ('+i.behindShown+' behind a ridge, '+i.noRoom+' with no room)':''); }
+function arPinsWire(){ var pn=AR.pin;
+  $('ar-pins').addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('button[data-o]'):null; if(!b)return; var k=b.getAttribute('data-o'), v=b.getAttribute('data-v');
+    pn.o[k]=(k==='on')?(v==='1'):(k==='rows'||k==='slack')?+v:v; if(k==='slack')arPinsSeen(); arPinsSync(); });
+  $('ar-pkm').addEventListener('input',function(){ pn.o.maxKm=+this.value; arPinsSync(); });
+  $('ar-chips').addEventListener('click',function(e){ var b=e.target&&e.target.closest?e.target.closest('button[data-t]'):null; if(!b)return; var t=b.getAttribute('data-t'); pn.o.types[t]=!pn.o.types[t]; arPinsSync(); });
+  $('ar-find').addEventListener('input',function(){ arPinsFindSet(this.value); });
+  $('ar-findx').onclick=function(){ arPinsClear(); arSelect(null); arSay(); };
+  $('ar-pcopy').onclick=function(){ var t=arPinsText(); try{ navigator.clipboard.writeText(t).then(function(){ arSay('Copied. Paste it to Claude.'); },function(){ arSay('Copy did not work here. Select the small text and copy it.'); }); }catch(e){ arSay('Copy did not work here. Select the small text and copy it.'); } }; }
+
+/* ---------------- 2. THE PLACES, FROM WHERE YOU STAND ----------------
+   arPinsPlace() - ar.js calls it each time you stand at a new place. For each place: its position from your eyes (metres
+   east / north / up, the same sums as a run line), its distance, and "need": how much taller than its ground the place
+   must be before you see it: 0 (the ground itself is seen), 10, 25, or 99 (not even 25 m shows).
+   Left out: a place off this hill's ground map; the place you stand on; the same name two times within 40 m.
+   It also makes the list of things that Find knows: every place, every run, every lift. A run or a lift is ONE target:
+   the middle point of its longest piece (a lift: the middle between its two ends). */
+function arPinsPlace(){ var A=AR, pn=A&&A.pin; if(!pn||!A.P||!AR_DEM)return; var P=A.P, D=AR_DEM, pl=[], off=0, F=[], by={};
+  function enu(lon,lat,z){ var dx=(lon-P.lon)*P.kx, dy=(lat-P.lat)*P.ky; return [dx,dy,z-P.z-(dx*dx+dy*dy)*AR_CURV]; }
+  function far(e){ return Math.sqrt(e[0]*e[0]+e[1]*e[1]); }
+  ARPIN_PLACES[M].forEach(function(p){ if(!ARPIN_TYPE[p.type])return; var g=arElev(D,p.lon,p.lat); if(g!==g){ off++; return; }
+    var e=enu(p.lon,p.lat,g+2), d=far(e); if(d<ARPIN_KNOB.skipNearM)return;
+    if(pl.some(function(q){ return q.name===p.name&&Math.hypot(q.x-e[0],q.y-e[1])<40; }))return;
+    var need=arVisible(D,P,p.lon,p.lat,g)?0:arVisible(D,P,p.lon,p.lat,g+10)?10:arVisible(D,P,p.lon,p.lat,g+25)?25:99;
+    pl.push({type:p.type,types:[p.type].concat((p.also||[]).filter(function(t){ return !!ARPIN_TYPE[t]&&t!==p.type; })),name:p.name,x:e[0],y:e[1],z:e[2],d:d,need:need,vis:need<=pn.o.slack,box:null}); });
+  pl.sort(function(a,b){ return a.d-b.d; }); pn.pl=pl; pn.off=off;
+  pl.forEach(function(p){ var same=pl.filter(function(q){ return q.name===p.name; }).length>1;
+    F.push({label:p.name+(same?' · '+arPinsDist(p.d):'')+' ('+ARPIN_TYPE[p.type].one.toLowerCase()+')',kind:'place',name:p.name,pt:[p.x,p.y,p.z],vis:p.vis,d:p.d,place:p}); });
+  MAN.runs.forEach(function(r){ if(LINK_HIDDEN.indexOf(r.ref_id)>=0||isCentreline(r.ref_id))return; var line=GEOM.runs[r.ref_id]; if(!line||line.length<2)return;
+    var name=plainName(shownName(r.ref_id)); if(!name)return; var k='run|'+name; if(by[k]&&by[k].line.length>=line.length)return; by[k]={kind:'run',name:name,ref:r.ref_id,line:line}; });
+  MAN.lifts.forEach(function(l){ var n=NAMES.lifts[l.ref_id]||{}; if(n.status==='proposed')return; var line=(GEOM.lifts||{})[l.ref_id]; if(!line||line.length<2)return;
+    var name=n.name||l.name||'Lift', k='lift|'+name; if(by[k]&&by[k].line.length>=line.length)return; by[k]={kind:'lift',name:name,ref:l.ref_id,line:line}; });
+  Object.keys(by).sort().forEach(function(k){ var s=by[k], a=s.line[0], b=s.line[s.line.length-1], q=(s.kind==='lift')?[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]!=null&&b[2]!=null)?(a[2]+b[2])/2:null]:s.line[Math.floor(s.line.length/2)];
+    var z=(q[2]!=null?q[2]:arElev(D,q[0],q[1])); if(z!==z)return; var e=enu(q[0],q[1],z);
+    F.push({label:s.name+' ('+s.kind+')',kind:s.kind,name:s.name,ref:s.ref,pt:e,vis:arVisible(D,P,q[0],q[1],z),d:far(e)}); });
+  pn.findable=F; var dl=$('ar-findlist'); if(dl)dl.innerHTML=F.map(function(f){ return '<option value="'+esc(f.label)+'">'; }).join('');
+  if(pn.find){ var lab=pn.find.label; pn.find=F.filter(function(f){ return f.label===lab; })[0]||null; }      /* you moved: the thing you look for is still the same thing */
+  if(pn.sel){ pn.sel=null; $('ar-pop').style.display='none'; }      /* the picked pin's distance is old now: close its pop-up */
+  arPinsSync(); }
+/* arPinsSeen() - the "seen if hidden under" choice changed: mark each place seen or behind a ridge again */
+function arPinsSeen(){ var pn=AR.pin; pn.pl.forEach(function(p){ p.vis=p.need<=pn.o.slack; }); pn.findable.forEach(function(f){ if(f.place)f.vis=f.place.vis; }); }
+function arPinsDist(d){ return d<950?(Math.round(d/10)*10)+' m':(d/1000).toFixed(1)+' km'; }
+/* arPinsLineDim() - how strong ar.js draws the run and lift lines: 1 = full, 0.35 = dim, 0 = off. A picked line is always full. */
+function arPinsLineDim(){ var pn=AR&&AR.pin; if(!pn)return 1; return pn.o.runs==='off'?0:pn.o.runs==='dim'?0.35:1; }
+
+/* ---------------- 3. FIND, A TAP, THE X ---------------- */
+/* arPinsFindSet() - the words typed into Find. The whole label, then the whole name, then a part of the label. */
+function arPinsFindSet(text){ var pn=AR&&AR.pin; if(!pn)return; text=String(text||'').trim().toLowerCase(); var L=pn.findable, f=null;
+  if(text)f=L.filter(function(x){ return x.label.toLowerCase()===text; })[0]||L.filter(function(x){ return x.name.toLowerCase()===text; })[0]||(text.length>=3?L.filter(function(x){ return x.label.toLowerCase().indexOf(text)>=0; })[0]:null)||null;
+  pn.find=f; pn.sel=null; pn.words='';
+  if(f&&f.kind!=='place')arSelect(f.ref); else arSelect(null);      /* a run or a lift: light its line too (if you can see it) */
+  if(text.length>=3&&!f)arSay('Nothing on this hill has that name.'); else arSay(); }
+/* arPinsTap() - a tap at (x, y). true = the tap was on a pin (ar.js then does not look for a line). The near pin wins. */
+function arPinsTap(x,y){ var pn=AR&&AR.pin; if(!pn||!pn.o.on)return false; var hit=null;
+  for(var i=0;i<pn.pl.length&&!hit;i++){ var b=pn.pl[i].box; if(b&&x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3])hit=pn.pl[i]; }
+  if(!hit)return false;
+  arPinsClear(); arSelect(null); pn.sel=hit;
+  $('ar-nm').textContent=hit.name; $('ar-sub').textContent=hit.types.map(function(t){ return ARPIN_TYPE[t].one; }).join(' + ')+' · '+arPinsDist(hit.d)+(hit.vis?'':' · behind a ridge'); $('ar-pop').style.display='flex';
+  return true; }
+/* arPinsClear() - forget the picked pin and the thing Find looks for (the X of the pop-up, a tap on a run line) */
+function arPinsClear(){ var pn=AR&&AR.pin; if(!pn)return; pn.sel=null; pn.find=null; pn.words=''; var f=$('ar-find'); if(f)f.value=''; }
+
+/* ---------------- 4. THE PICTURE ----------------
+   arPinsDraw() - ar.js calls it at the end of each picture, with the camera's three arrows (B), the focal length (F) and
+   the middle of the picture (cx, cy) that it used for the run lines. So a pin is exactly where the lines are.
+   THE PINS. For each place that is in the picture's width (left to right), has a type that is on, and is not too far:
+     - the PIN sits in a row under the top bar, straight above the place;
+     - a thin LINE comes down from the pin to the place. A place you can see: a solid line and a filled dot on the place.
+       A place behind a ridge: a dashed line and an empty ring (the ring is where the place is BEHIND the ground you see);
+     - the name is beside the pin (or only the letter, by the choices "Names" and "Crowding").
+   Near places choose their spot first. A pin takes the first row where it does not touch another pin.
+   FIND. The thing you look for is one point. In the picture: a yellow ring on it. Not in the picture: a yellow arrow at
+   the edge, on the side to turn to, and the words in the pop-up say how many degrees. */
+function arPinsRR(g,x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function arPinsDraw(g,B,F,cx,cy,W,H){ var A=AR, pn=A&&A.pin; if(!pn||!A.P)return; var o=pn.o, K=ARPIN_KNOB, FONT='var(--pr-font-app)', i;
+  if(pn.tick%K.barsEvery===0){ pn.topH=($('ar-top')||{}).offsetHeight||0; pn.botH=($('ar-bot')||{}).offsetHeight||0; pn.font=getComputedStyle(A.el).fontFamily; }
+  pn.tick++; FONT=pn.font||'sans-serif';
+  var info={inDir:0,shown:0,behindShown:0,behindHidden:0,tooFar:0,noRoom:0,typesOff:0}, cand=[], rows=[];
+  g.save(); g.setLineDash([]); g.globalAlpha=1; g.lineJoin='round'; g.lineCap='round';
+  if(o.on){
+    pn.pl.forEach(function(p){ p.box=null; var q=arProject(B,F,cx,cy,p.x,p.y,p.z); if(!q||q[0]<0||q[0]>W)return;
+      var t=null; for(var j=0;j<p.types.length&&!t;j++)if(o.types[p.types[j]])t=p.types[j];      /* the first of its types that is on gives the letter and the colour */
+      if(!t){ info.typesOff++; return; } info.inDir++;
+      if(p.d>o.maxKm*1000){ info.tooFar++; return; }
+      if(!p.vis&&o.hid==='hide'){ info.behindHidden++; return; }
+      cand.push({p:p,q:q,t:t}); });      /* pn.pl is sorted near to far, so cand is too */
+    for(i=0;i<o.rows;i++)rows.push([]);
+    g.font='600 '+K.font+'px '+FONT; g.textBaseline='middle';
+    cand.forEach(function(c){ var R=K.r, tw=o.names==='always'?Math.ceil(g.measureText(c.p.name).width)+12:0;
+      function fits(w){ var xa=c.q[0]-R, xb=c.q[0]+R+w, left=false; if(xb>W-4&&w){ xa=c.q[0]-R-w; xb=c.q[0]+R; left=true; }      /* no room on the right: the name goes on the left of the pin */
+        for(var r=0;r<o.rows;r++){ if(!rows[r].some(function(b){ return xa<b[1]+K.gap&&xb>b[0]-K.gap; })){ rows[r].push([xa,xb]); c.row=r; c.xa=xa; c.xb=xb; c.tw=w; c.left=left; return true; } }
+        return false; }
+      c.ok=fits(tw);
+      if(!c.ok&&tw&&o.crowd==='icons')c.ok=fits(0);
+      if(!c.ok&&o.crowd==='overlap'){ var best=0; for(var r=1;r<o.rows;r++)if(rows[r].length<rows[best].length)best=r; c.row=best; c.xa=c.q[0]-R; c.xb=c.q[0]+R+tw; c.tw=tw; c.left=false; rows[best].push([c.xa,c.xb]); c.ok=true; }
+      if(!c.ok)info.noRoom++; });
+    /* far ones first, so that a near pin is on top. ALL the thin lines first, then ALL the pins: a line never goes across a pin. */
+    var c, p, T, R=K.r, x, y, gy, faded, picked, y0=pn.topH+K.top+R;
+    for(i=cand.length-1;i>=0;i--){ c=cand[i]; if(!c.ok)continue; p=c.p; T=ARPIN_TYPE[c.t]; x=c.q[0]; y=y0+c.row*K.rowH; gy=c.q[1];
+      faded=!p.vis&&o.hid==='faded'; picked=(pn.sel===p)||(!!pn.find&&pn.find.place===p);
+      g.globalAlpha=faded&&!picked?K.fade:1;
+      if(gy>y+R+2){ g.setLineDash(p.vis?[]:[4,4]); g.strokeStyle=AR_COL.ink; g.lineWidth=3; g.beginPath(); g.moveTo(x,y+R); g.lineTo(x,gy); g.stroke();
+        g.strokeStyle=picked?AR_COL.pick:AR_COL.cream; g.lineWidth=picked?2:1.25; g.beginPath(); g.moveTo(x,y+R); g.lineTo(x,gy); g.stroke(); g.setLineDash([]); }
+      if(gy>pn.topH&&gy<H-pn.botH){ g.beginPath(); g.arc(x,gy,3.5,0,Math.PI*2); if(p.vis){ g.fillStyle=T.col; g.fill(); g.lineWidth=1.5; g.strokeStyle=AR_COL.ink; g.stroke(); } else { g.lineWidth=3.5; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=1.5; g.strokeStyle=AR_COL.cream; g.stroke(); } } }
+    g.globalAlpha=1;
+    for(i=cand.length-1;i>=0;i--){ c=cand[i]; if(!c.ok)continue; p=c.p; T=ARPIN_TYPE[c.t]; x=c.q[0]; y=y0+c.row*K.rowH;
+      faded=!p.vis&&o.hid==='faded'; picked=(pn.sel===p)||(!!pn.find&&pn.find.place===p);
+      g.globalAlpha=faded&&!picked?K.fade:1;
+      arPinsRR(g,c.xa-2,y-R-2,c.xb-c.xa+4,2*R+4,R+2); g.fillStyle='rgba(36,30,44,.9)'; g.fill(); g.lineWidth=picked?2:1; g.strokeStyle=picked?AR_COL.pick:'#4A4354'; g.stroke();
+      g.beginPath(); g.arc(x,y,R-1,0,Math.PI*2); g.fillStyle=T.col; g.fill();
+      g.fillStyle=AR_COL.ink; g.textAlign='center'; g.font='700 '+(T.glyph.length>1?9:11)+'px '+FONT; g.fillText(T.glyph,x,y+0.5);
+      if(c.tw){ g.font='600 '+K.font+'px '+FONT; g.fillStyle=AR_COL.cream; g.textAlign=c.left?'right':'left'; g.fillText(p.name,c.left?x-R-5:x+R+5,y+0.5); }
+      g.globalAlpha=1; p.box=[c.xa-4,y-R-4,c.xb+4,y+R+4]; info.shown++; if(!p.vis)info.behindShown++; }
+    g.textAlign='left'; }
+  /* FIND: the ring or the arrow. h = degrees to turn right (minus = left), v = degrees to tilt up (minus = down). */
+  info.find=null;
+  if(pn.find){ var t3=pn.find.pt, xc=t3[0]*B.r[0]+t3[1]*B.r[1]+t3[2]*B.r[2], yc=t3[0]*B.u[0]+t3[1]*B.u[1]+t3[2]*B.u[2], zc=t3[0]*B.f[0]+t3[1]*B.f[1]+t3[2]*B.f[2];
+    /* The middle of the camera's view is the middle of the SCREEN, but the top and bottom bars cover part of the screen (a lot of
+       it when the Pins panel is open). So the words guide the thing to the middle of the part you can SEE, between the bars
+       (mx, my): h and v are the turn and the tilt that are still to do for that. Found by the test on Dec 4 2026: with the
+       panel open, a thing in the middle of the screen was under the panel. */
+    var m=22, ya=pn.topH+m, yb=H-pn.botH-m, mx=W/2, my=(ya+yb)/2;
+    var h=(Math.atan2(xc,zc)-Math.atan((mx-cx)/F))*180/Math.PI, v=(Math.atan2(yc,Math.sqrt(xc*xc+zc*zc))-Math.atan((cy-my)/F))*180/Math.PI, q3=arProject(B,F,cx,cy,t3[0],t3[1],t3[2]);
+    var inside=!!q3&&q3[0]>=m&&q3[0]<=W-m&&q3[1]>=ya&&q3[1]<=yb, words;
+    if(inside){ g.beginPath(); g.arc(q3[0],q3[1],K.ringR,0,Math.PI*2); g.lineWidth=6; g.strokeStyle=AR_COL.ink; g.stroke(); g.lineWidth=3; g.strokeStyle=AR_COL.pick; g.stroke();
+      words='In the yellow ring · '+arPinsDist(pn.find.d)+(pn.find.vis?'':' · behind a ridge'); }
+    else { var dx=h, dy=-v, n=Math.hypot(dx,dy)||1; dx/=n; dy/=n; var s=Math.min((W/2-40)/Math.abs(dx||1e-9),((yb-ya)/2-18)/Math.abs(dy||1e-9)), ex=mx+dx*s, ey=my+dy*s;
+      g.translate(ex,ey); g.rotate(Math.atan2(dy,dx)); g.beginPath(); g.moveTo(22,0); g.lineTo(-12,-17); g.lineTo(-4,0); g.lineTo(-12,17); g.closePath(); g.lineWidth=5; g.strokeStyle=AR_COL.ink; g.stroke(); g.fillStyle=AR_COL.pick; g.fill();
+      words='Turn '+(h<0?'left ':'right ')+Math.abs(h).toFixed(0)+'°'+(Math.abs(v)>=3?', tilt '+(v>0?'up ':'down ')+Math.abs(v).toFixed(0)+'°':'')+' · '+arPinsDist(pn.find.d)+(pn.find.vis?'':' · behind a ridge'); }
+    info.find={inside:inside,h:h,v:v,words:words};
+    if(words!==pn.words&&(pn.tick%K.wordsEvery===0||!pn.words)){ pn.words=words; $('ar-nm').textContent=pn.find.name; $('ar-sub').textContent=words; $('ar-pop').style.display='flex'; } }
+  g.restore(); pn.info=info; }
 
 /* snap.js — RUN ENDS THAT TOUCH.   (Nov 30 2026)
    =====================================================================================================================
