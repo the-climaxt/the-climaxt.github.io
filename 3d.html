@@ -2514,6 +2514,7 @@ var AR_KNOB={
   moveM:15,          /* a new GPS position counts only when you moved 15 m (then the hidden-or-not check runs again) */
   smooth:0.35,       /* how fast the drawing follows the motion sensor when Steady is 0: 1 = at once (jitter), 0.1 = slow and smooth */
   steady:6,          /* STEADY LINES (Tanner, Dec 5 2026: "the lines don't stay still"). 0 to 10: how still the lines hold when the phone is almost still. 0 = the old way (one fixed speed). The Tune panel's "Steady" slider changes it and the phone keeps the new value. See arFollowK(). */
+  compassSec:3,      /* THE COMPASS, ALL THE TIME (Tanner, Dec 5 2026: "Why not just continuously check compass and angle?"). The gyro turns the lines at once; the compass pulls a drifted direction back in about this many seconds. 0 = the old way: the compass is read one time, when the camera view opens. The Tune panel's "Compass" slider changes it and the phone keeps the new value. */
   cornerPx:32,       /* ROUND CORNERS (Tanner, Dec 5 2026): each bend of a line is a curve that starts up to 32 pixels before the bend point (never more than half of the piece before or after it, so only a line that is big on the screen - a near one - gets a big curve). 0 = sharp bends, as before. */
   cornerMinDeg:15,   /* ...but only a bend of 15 degrees or more: a smaller bend looks the same sharp or round */
   shotQuality:0.92,  /* THE PICTURE BUTTON: the JPG quality of a saved picture, 0 to 1 */
@@ -2527,6 +2528,11 @@ var AR_KNOB={
 };
 var AR_COL={green:'#7BB800',blue:'#1E8FCB',black:'#241E2C',double:'#241E2C',unknown:'#8C8496',lift:'#FF4D9D',bootpack:'#F5E7C4',area:'#FBF6EC',closure:'#E5484D',oob:'#F5A524',pick:'#FFC53D',cream:'#FBF6EC',ink:'#241E2C'};
 var AR_CURV=(1-AR_KNOB.refraction)/(2*6371000);   /* metres of "drop" per metre of distance squared: Earth's curve, less the bending of light */
+/* TRUE NORTH (Dec 5 2026). A compass points to MAGNETIC north; the map's north is TRUE north. AR_DECL = how many degrees magnetic
+   north is EAST of true north at each hill ("declination"). The compass reading has this taken off (arSensors).
+   From NOAA's calculator (model WMM-2025), for the middle of each hill's map, for Feb 12 2027. It changes about 0.1 a year.
+   A hill that is not in the list gets 0. */
+var AR_DECL={winterpark:7.9,revelstoke:14.6,kickinghorse:14.4,louise:14.1,sunshine:13.9,norquay:13.9,panorama:13.9,whitewater:14.0,red:14.1,schweitzer:13.6};
 var AR=null;        /* everything about the open camera view; null when it is closed */
 var AR_DEM=null;    /* the ground grid of this hill; made on the first open, kept until the page closes */
 
@@ -2707,8 +2713,9 @@ async function arOpen(){
   document.body.appendChild(el);
   var fov=AR_KNOB.fovLongDeg; try{ var sv=parseFloat(localStorage.getItem('pr-ar-fov')); if(sv>20&&sv<120)fov=sv; }catch(e){}
   var steady=AR_KNOB.steady; try{ var ss=parseFloat(localStorage.getItem('pr-ar-steady')); if(ss>=0&&ss<=10)steady=ss; }catch(e){}
+  var compass=AR_KNOB.compassSec; try{ var cs=parseFloat(localStorage.getItem('pr-ar-compass')); if(cs>=0&&cs<=10)compass=cs; }catch(e){}
   AR={el:el,video:el.querySelector('video'),img:el.querySelector('img'),cv:el.querySelector('canvas'),say:$('ar-say'),media:'none',motion:motion,
-      sens:null,yaw0:null,yaw:0,pitch:0,fov:fov,steady:steady,eye:AR_KNOB.eyeM,at:at,tune:false,frozen:null,lock:false,zoom:1,panX:0,panY:0,zone:ZONE||'',posMode:'gps',P:null,lines:null,sky:null,sel:null,selSet:{},fs:null,us:null,ptr:{},W:0,H:0,dpr:1};
+      sens:null,yaw0:null,yaw:0,pitch:0,fov:fov,steady:steady,compass:compass,eye:AR_KNOB.eyeM,at:at,tune:false,frozen:null,lock:false,zoom:1,panX:0,panY:0,zone:ZONE||'',posMode:'gps',P:null,lines:null,sky:null,sel:null,selSet:{},fs:null,us:null,ptr:{},W:0,H:0,dpr:1};
   AR.g=AR.cv.getContext('2d'); $('ar-zone').value=AR.zone; if($('ar-zone').value!==AR.zone){ AR.zone=''; $('ar-zone').value=''; }
   $('ar-x').onclick=arClose; $('ar-popx').onclick=function(){ if(typeof arPinsClear==='function')arPinsClear(); arSelect(null); };
   $('ar-zone').onchange=function(){ AR.zone=this.value; arZoneMark(); };
@@ -2773,11 +2780,23 @@ function arZoomSet(z,px,py){ var A=AR; if(!A)return; z=Math.max(1,Math.min(AR_KN
 /* ---- the motion sensor and the compass ----
    "deviceorientation" = the three angles, steady but with no fixed north on most phones.
    An iPhone adds its compass direction to that same message (webkitCompassHeading); an Android phone sends a second
-   message with a north-fixed alpha. Either one gives yaw0 = the first guess of north. It is taken ONE time. */
-function arSensors(){ var A=AR;
+   message with a north-fixed alpha. Either one gives yaw0 = where north is (the turn to add to the gyro's angle).
+   Until Dec 5 2026 it was taken ONE time. Tanner on the hill: "physically panning the phone fucks the whole thing pretty
+   badly" - a gyro alone drifts, and nothing pulled the direction back. Now, on an Android phone, yaw0 follows the
+   compass all the time, slowly (north(), below): the gyro gives the smooth turn, the compass takes the drift out.
+   An iPhone sends its compass in another form and how that behaves with the phone upright is not tested: there it is
+   still one time. Both have the hill's declination taken off (AR_DECL): a compass shows magnetic north, the map true north. */
+function arSensors(){ var A=AR, D=AR_DECL[M]||0;
+  /* north(t): a new reading of "where north is" (t = the turn to add to the gyro's angle, by the compass). The first one is taken
+     as it is. After that yaw0 moves toward each new reading slowly: all the way in about A.compass seconds, four times faster when
+     the two are more than 20 degrees apart (a big drift after a fast pan). A.compass = 0: the first reading only, as before Dec 5. */
+  function north(t){ if(t!==t)return; t-=D; var now=Date.now();
+    if(A.yaw0==null){ A.yaw0=t; A.nt=now; return; } if(!(A.compass>0)){ A.nt=now; return; }
+    var dt=Math.min(1000,Math.max(0,now-(A.nt||now))), err=((t-A.yaw0)%360+540)%360-180; A.nt=now;
+    A.yaw0+=err*(1-Math.exp(-dt/((Math.abs(err)>20?0.25:1)*A.compass*1000))); }
   A.onRel=function(e){ if(!AR||e.alpha==null||e.beta==null)return; A.sens={a:e.alpha,b:e.beta,g:e.gamma||0};
-    if(A.yaw0==null&&typeof e.webkitCompassHeading==='number'&&!(e.webkitCompassAccuracy<0))A.yaw0=(360-e.webkitCompassHeading)-e.alpha; };
-  A.onAbs=function(e){ if(!AR||e.alpha==null||A.yaw0!=null||!A.sens)return; A.yaw0=e.alpha-A.sens.a; };
+    if(A.yaw0==null&&typeof e.webkitCompassHeading==='number'&&!(e.webkitCompassAccuracy<0))A.yaw0=(360-e.webkitCompassHeading)-e.alpha-D; };      /* an iPhone: one time (see above) */
+  A.onAbs=function(e){ if(!AR||e.alpha==null||!A.sens)return; north(e.alpha-A.sens.a); };                                                          /* an Android phone: all the time */
   if(!A.motion)return;
   window.addEventListener('deviceorientation',A.onRel,true); window.addEventListener('deviceorientationabsolute',A.onAbs,true);
 }
@@ -3021,35 +3040,37 @@ function arTurnBtn(){ return (typeof TURN!=='undefined'&&TURN.can)?'<button clas
 
 /* ---------------- 5. THE TUNE PANEL (Nov 30 2026) ----------------
    Tanner: "you can make a tool with pinch, angle, direction, height ... so I can align it for you".
-   The "Tune" button opens five sliders. They set the same numbers that a finger sets, plus two that a finger cannot:
+   The "Tune" button opens six sliders. They set the same numbers that a finger sets, plus three that a finger cannot:
      Direction  where the middle of the picture points, in compass degrees (0 north, 90 east)      = a drag left / right
      Tilt       how far the middle of the picture looks above (+) or below (-) level                = a drag up / down
      Size       how wide the camera sees, in degrees across the long side of the picture            = a pinch
      Height     how high the camera is above the snow, in metres (1.7 = a person standing; more on a chair, a deck, a roof)
      Steady     how still the lines hold when the phone is almost still, 0 to 10 (0 = the old way; Dec 5 2026, section 4a)
+     Compass    in how many seconds the compass pulls a drifted direction back; 0 = off, the compass is read one time (Dec 5 2026)
    The - and + buttons move one small step. "Copy" puts all the numbers on the clipboard as one line of text.
    Height changes WHAT can be seen, so the page works the lines out again (arSetPos with keep = true: the view stays).
    A fixed place to stand, for a photo from a known spot: add &arat=<lat>,<lon> to the page's address. */
 var AR_TUNE=[   /* name in the code, word on the screen, lowest, highest, one slider step, one step of the - and + buttons */
-  ['dir','Direction',0,360,0.1,0.2], ['tilt','Tilt',-45,45,0.1,0.2], ['fov','Size',25,110,0.5,0.5], ['eye','Height',0,40,0.1,0.5], ['steady','Steady',0,10,1,1]];
+  ['dir','Direction',0,360,0.1,0.2], ['tilt','Tilt',-45,45,0.1,0.2], ['fov','Size',25,110,0.5,0.5], ['eye','Height',0,40,0.1,0.5], ['steady','Steady',0,10,1,1], ['compass','Compass',0,10,0.5,0.5]];
 function arTuneHtml(){ return '<div id="ar-tune" style="display:none">'+AR_TUNE.map(function(t){ return '<div class="art"><span class="artl">'+t[1]+'</span><button class="arn" data-k="'+t[0]+'" data-d="-'+t[5]+'" aria-label="'+t[1]+': less">&minus;</button><input type="range" id="ar-t-'+t[0]+'" data-k="'+t[0]+'" min="'+t[2]+'" max="'+t[3]+'" step="'+t[4]+'" aria-label="'+t[1]+'"><button class="arn" data-k="'+t[0]+'" data-d="'+t[5]+'" aria-label="'+t[1]+': more">+</button><span class="artv" id="ar-v-'+t[0]+'"></span></div>'; }).join('')
   +'<div class="art"><span id="ar-nums"></span><button class="arb" id="ar-copy">Copy</button></div></div>'; }
 /* where the camera points right now, with no smoothing (the sliders must read the exact numbers) */
 function arBasisNow(){ var A=AR, an=arAngles(); return arBasis(an.a,an.b,an.g,an.s,an.y0+A.yaw,A.pitch); }
-function arTuneNow(){ var A=AR, B=arBasisNow(); return {dir:(Math.atan2(B.f[0],B.f[1])*180/Math.PI+360)%360, tilt:Math.asin(Math.max(-1,Math.min(1,B.f[2])))*180/Math.PI, fov:A.fov, eye:A.eye, steady:A.steady}; }
+function arTuneNow(){ var A=AR, B=arBasisNow(); return {dir:(Math.atan2(B.f[0],B.f[1])*180/Math.PI+360)%360, tilt:Math.asin(Math.max(-1,Math.min(1,B.f[2])))*180/Math.PI, fov:A.fov, eye:A.eye, steady:A.steady, compass:A.compass}; }
 /* arTuneSet() - one slider moved. Direction and Tilt change the same two numbers as a drag (yaw, pitch). */
 function arTuneSet(k,v){ var A=AR, now=arTuneNow(), t=AR_TUNE.filter(function(x){ return x[0]===k; })[0]; if(!A||!t||v!==v)return;
   if(k==='dir'){ v=((v%360)+360)%360; var d=v-now.dir; if(d>180)d-=360; if(d<-180)d+=360; A.yaw-=d; A.fs=null; return; }   /* yaw counts the other way round from a compass */
   v=Math.max(t[2],Math.min(t[3],v));
   if(k==='tilt'){ A.pitch+=(v-now.tilt)*Math.PI/180; A.fs=null; }
   else if(k==='fov'){ A.fov=v; try{ localStorage.setItem('pr-ar-fov',v.toFixed(1)); }catch(e){} }
+  else if(k==='compass'){ A.compass=Math.round(v*2)/2; try{ localStorage.setItem('pr-ar-compass',String(A.compass)); }catch(e){} }
   else if(k==='steady'){ A.steady=Math.round(v); try{ localStorage.setItem('pr-ar-steady',String(A.steady)); }catch(e){} }
   else if(k==='eye'){ A.eye=v; clearTimeout(A.eyeT); A.eyeT=setTimeout(function(){ if(AR&&AR.P)arSetPos(AR.P.lon,AR.P.lat,true); },60); }   /* a short wait: a moving slider sends many values */
 }
-function arTuneText(now){ var A=AR; return 'Direction '+now.dir.toFixed(1)+' · Tilt '+now.tilt.toFixed(1)+' · Size '+now.fov.toFixed(1)+' · Height '+now.eye.toFixed(1)+' m · Steady '+now.steady+(A.P?' · Place '+A.P.lat.toFixed(5)+', '+A.P.lon.toFixed(5):''); }
+function arTuneText(now){ var A=AR; return 'Direction '+now.dir.toFixed(1)+' · Tilt '+now.tilt.toFixed(1)+' · Size '+now.fov.toFixed(1)+' · Height '+now.eye.toFixed(1)+' m · Steady '+now.steady+' · Compass '+now.compass+(A.P?' · Place '+A.P.lat.toFixed(5)+', '+A.P.lon.toFixed(5):''); }
 /* arTuneSync() - the sliders and their numbers show what is true now (a drag or a pinch moves them too) */
 function arTuneSync(){ var A=AR; if(!A||!A.tune)return; var now=arTuneNow();
-  var txt={dir:now.dir.toFixed(1)+'°', tilt:(now.tilt<0?'−':'+')+Math.abs(now.tilt).toFixed(1)+'°', fov:now.fov.toFixed(1)+'°', eye:now.eye.toFixed(1)+' m', steady:String(now.steady)};
+  var txt={dir:now.dir.toFixed(1)+'°', tilt:(now.tilt<0?'−':'+')+Math.abs(now.tilt).toFixed(1)+'°', fov:now.fov.toFixed(1)+'°', eye:now.eye.toFixed(1)+' m', steady:String(now.steady), compass:now.compass>0?now.compass+' s':'off'};
   AR_TUNE.forEach(function(t){ var k=t[0]; $('ar-t-'+k).value=now[k]; $('ar-v-'+k).textContent=txt[k]; });
   $('ar-nums').textContent=arTuneText(now); }
 function arTuneToggle(){ var A=AR; A.tune=!A.tune; $('ar-tune').style.display=A.tune?'':'none'; $('ar-tn').classList.toggle('on',A.tune); arTuneSync(); arPopPos(); }
@@ -3060,7 +3081,7 @@ function arTuneWire(){ var box=$('ar-tune');
 }
 
 /* for the maths test (node _work/tests/test_ar_math.js): the page itself never uses this line */
-if(typeof module!=='undefined'&&module.exports)module.exports={AR_KNOB:AR_KNOB,arLon2x:arLon2x,arLat2y:arLat2y,arDemAssemble:arDemAssemble,arElev:arElev,arPlace:arPlace,arVisible:arVisible,arSkyline:arSkyline,arLine:arLine,arBasis:arBasis,arProject:arProject,arFocalPx:arFocalPx,arFarPart:arFarPart,arPick:arPick,arFollowK:arFollowK,arExif:arExif};
+if(typeof module!=='undefined'&&module.exports)module.exports={AR_KNOB:AR_KNOB,arLon2x:arLon2x,arLat2y:arLat2y,arDemAssemble:arDemAssemble,arElev:arElev,arPlace:arPlace,arVisible:arVisible,arSkyline:arSkyline,arLine:arLine,arBasis:arBasis,arProject:arProject,arFocalPx:arFocalPx,arFarPart:arFarPart,arPick:arPick,arFollowK:arFollowK,arExif:arExif,AR_DECL:AR_DECL};
 
 /* arpins-places.js - MADE BY _work\ar-sample\make_arpins_places.py from 03-research\places\<hill>-places.xlsx.
    Do not edit by hand: change the spreadsheet and run the script again. Only rows with Status exact or ok are here.
