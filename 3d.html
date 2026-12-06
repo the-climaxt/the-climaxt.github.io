@@ -557,29 +557,49 @@ function start(){
    obeys that; an iPhone does not read that line, so an iPhone turns already. The install file is NOT changed: every other tab of
    the app stays portrait. This page asks the phone to let the screen turn while it is open (turnInit: screen.orientation.lock
    with "any"). When the page closes, the phone goes back to portrait by itself.
-   IF THE PHONE SAYS NO (some Android phones allow this only in full screen): a "Turn" button shows, here and in the camera view.
-   A tap makes the page full screen and turns it to landscape; the next tap puts it back. The button shows only in the
-   home-screen app on a touch phone - in a browser tab the phone turns by itself.
+   IF THE PHONE SAYS NO (Tanner's Android did, Dec 5 2026: the home-screen app allows a turned screen only in full screen):
+   Dec 5 had a "Turn" button for that, here and in the camera view. Tanner, Dec 6 2026: "I don't really like the full screen
+   button" ... "let's do full screen in camera mode only, based on the camera button tap". So now (_work/data/ar_fullscreen_dec6.py):
+     - the CAMERA tap makes the page full screen and lets the screen turn (turnOn; the first thing arOpen does, src/ar.js);
+     - closing the camera view ends full screen (turnOff) and the app is upright again;
+     - the phone's Back key also ends full screen: the camera view then stays open, upright (close it and tap Camera again);
+     - the 3D MAP has no full screen and no button. On such a phone the map stays upright;
+     - only in the home-screen app on a touch phone. A browser tab turns by itself, and an iPhone has no lock to lift.
+   A QUESTION FROM THE PHONE ("may this app use the camera / your location?") ends full screen. TURN.asks = how many of those
+   questions are still open. After one of them, the next tap in the camera view asks for full screen again (turnAgain).
    NOT in embed mode (the Snow tab's own 3D drawer): the app's page around it has no landscape layout yet.
    wideShort() = a phone on its side. padBottom() = the map's bottom margin: the drawer's closed strip plus a little. */
 function wideShort(){ return window.innerWidth>window.innerHeight&&window.innerHeight<=520; }
 function padBottom(){ return EMBED?12:(wideShort()?56:PAD_BOTTOM_PX); }
 window.addEventListener('resize',function(){ try{ if(typeof map!=='undefined'&&map&&map.setPadding)map.setPadding({top:PAD_TOP_PX,bottom:padBottom(),left:0,right:0}); }catch(e){} });
-var TURN={free:false,can:false,on:false};
+var TURN={free:false,can:false,on:false,asks:0,again:null};
 function turnInit(){ if(EMBED)return; var o=screen.orientation; if(!o||typeof o.lock!=='function')return;      /* an iPhone: no lock to lift */
   var p; try{ p=o.lock('any'); }catch(e){ p=Promise.reject(e); }
-  Promise.resolve(p).then(function(){ TURN.free=true; },function(){ turnOffer(); }); }
-function turnOffer(){ var app=false; try{ app=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches; }catch(e){}
-  if(!app||!document.documentElement.requestFullscreen||!('ontouchstart' in window)||$('tr-turn'))return;
-  TURN.can=true; var tr=$('tr'); if(!tr)return; var b=document.createElement('button'); b.id='tr-turn'; b.textContent=turnWord(); b.setAttribute('aria-label','Turn the screen on its side, or back'); b.onclick=turnToggle; tr.insertBefore(b,tr.firstChild); topBar(); }
-function turnWord(){ return TURN.on?'Upright':'Turn'; }
-function turnMark(){ ['tr-turn','ar-turn'].forEach(function(id){ var b=$(id); if(b)b.textContent=turnWord(); }); }
-async function turnToggle(){
-  try{ if(!TURN.on){ await document.documentElement.requestFullscreen({navigationUI:'hide'}); await screen.orientation.lock('landscape'); TURN.on=true; }
-       else{ TURN.on=false; try{ screen.orientation.unlock(); }catch(e){} if(document.fullscreenElement)await document.exitFullscreen(); } }
-  catch(e){ TURN.on=false; try{ if(document.fullscreenElement)await document.exitFullscreen(); }catch(x){} toast('This phone does not let the page turn the screen.',2600); }
-  turnMark(); }
-document.addEventListener('fullscreenchange',function(){ if(!document.fullscreenElement&&TURN.on){ TURN.on=false; turnMark(); } });      /* the phone's Back key left full screen */
+  Promise.resolve(p).then(function(){ TURN.free=true; },function(){ turnNeed(); }); }
+/* the phone said no. Full screen can help, but only in the home-screen app on a touch phone. */
+function turnNeed(){ var app=false; try{ app=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches; }catch(e){}
+  if(!app||!document.documentElement.requestFullscreen||!('ontouchstart' in window))return;
+  TURN.can=true; turnAsks(); }
+/* count the phone's questions that are still open (camera, location). Each one can end full screen one time. */
+function turnAsks(){ TURN.asks=0; try{ ['camera','geolocation'].forEach(function(n){ navigator.permissions.query({name:n}).then(function(s){ if(s&&s.state==='prompt')TURN.asks++; },function(){}); }); }catch(e){} }
+/* turnOn(): the Camera tap. Full screen first, then let the screen turn. Nothing may wait before requestFullscreen: the phone
+   allows full screen only inside a tap. If the phone says no to either step, the page goes back to the way it was (no message:
+   the camera view works upright too). */
+function turnOn(){ if(!TURN.can||TURN.on||document.fullscreenElement)return;
+  var p; try{ p=document.documentElement.requestFullscreen({navigationUI:'hide'}); }catch(e){ return; }
+  TURN.on=true;
+  Promise.resolve(p).then(function(){ if(!TURN.on){ turnLeave(); return; } return screen.orientation.lock('any'); }).catch(function(){ turnOff(); }); }
+/* turnOff(): the camera view closed (or the phone said no). Only undoes what turnOn did. */
+function turnOff(){ turnAgain(false); if(!TURN.on)return; TURN.on=false; try{ screen.orientation.unlock(); }catch(e){} turnLeave(); }
+function turnLeave(){ try{ if(document.fullscreenElement){ var p=document.exitFullscreen(); if(p&&p.catch)p.catch(function(){}); } }catch(e){} }
+/* full screen ended and turnOff did not do it: the phone's Back key, or a question from the phone */
+document.addEventListener('fullscreenchange',function(){ if(document.fullscreenElement||!TURN.on)return; TURN.on=false;
+  if(TURN.asks>0&&typeof AR!=='undefined'&&AR){ TURN.asks--; turnAgain(true); } });
+/* turnAgain(true): the next tap in the camera view asks for full screen again, one time (not the tap on its close button) */
+function turnAgain(on){ if(TURN.again){ document.removeEventListener('click',TURN.again,true); TURN.again=null; }
+  if(!on)return;
+  TURN.again=function(e){ var el=(typeof AR!=='undefined'&&AR)?AR.el:null; turnAgain(false); if(el&&el.contains(e.target)&&e.target.id!=='ar-x'){ turnOn(); turnAsks(); } };
+  document.addEventListener('click',TURN.again,true); }
 
 /* ---------------- WHERE I AM (Dec 5 2026) ----------------
    Tanner, on the hill: "Also 3D isn't showing my location" ... "Yeah add my location." Until now this page used the phone's
@@ -2697,6 +2717,7 @@ function arPopPos(){ var b=$('ar-bot'), p=$('ar-pop'); if(b&&p)p.style.bottom=(b
 /* arOpen() — the "Camera" pill. The iPhone only lets a page ask for the motion sensor inside a tap, so that is first. */
 async function arOpen(){
   if(AR)return;
+  if(typeof turnOn==='function')turnOn();      /* Dec 6 2026: on a phone that keeps the app upright - full screen, so the screen can turn. FIRST: a phone allows it only inside the tap (the page, block LANDSCAPE) */
   var motion=true; try{ if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){ motion=(await DeviceOrientationEvent.requestPermission())==='granted'; } }catch(e){ motion=false; }
   if(!$('ar-css')){ var st=document.createElement('style'); st.id='ar-css'; st.textContent=AR_CSS; document.head.appendChild(st); }
   var el=document.createElement('div'); el.id='ar';
@@ -2709,7 +2730,7 @@ async function arOpen(){
    +'<select id="ar-pos" aria-label="Where you stand"><option value="gps">My GPS position</option>'+(at?'<option value="at">Place from the link</option>':'')+'<option value="tap">Tap my place on the map</option>'+(AR_TAP?'<option value="tapped">The place I tapped</option>':'')+'</select></div>'
    +'<button id="ar-shot" aria-label="Save this picture with the lines on it"></button><div id="ar-flash"></div>'
    +'<div id="ar-pop"><div><b id="ar-nm"></b><small id="ar-sub"></small><button id="ar-popx" aria-label="Clear the selection">&#10005;</button></div></div>'
-   +'<div id="ar-bot">'+arTuneHtml()+'<button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-lk" style="display:none"></button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><button class="arb" id="ar-tn">Tune</button>'+arTurnBtn()+'<input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
+   +'<div id="ar-bot">'+arTuneHtml()+'<button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-lk" style="display:none"></button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><button class="arb" id="ar-tn">Tune</button><input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
   document.body.appendChild(el);
   var fov=AR_KNOB.fovLongDeg; try{ var sv=parseFloat(localStorage.getItem('pr-ar-fov')); if(sv>20&&sv<120)fov=sv; }catch(e){}
   var steady=AR_KNOB.steady; try{ var ss=parseFloat(localStorage.getItem('pr-ar-steady')); if(ss>=0&&ss<=10)steady=ss; }catch(e){}
@@ -2724,7 +2745,7 @@ async function arOpen(){
   $('ar-rs').onclick=function(){ AR.yaw=0; AR.pitch=0; arZoomSet(1,0,0); arFaceHill(); arSay(); };
   $('ar-lk').onclick=arLockToggle; arLockShow();
   $('ar-tn').onclick=arTuneToggle; arTuneWire();
-  $('ar-shot').onclick=arShot; if($('ar-turn'))$('ar-turn').onclick=turnToggle;      /* the picture button; the Turn button (landscape, only on a phone that needs it) */
+  $('ar-shot').onclick=arShot;      /* the picture button */
   if(typeof arPinsInit==='function')arPinsInit();   /* place pins and Find, a test (src/arpins.js, Dec 4 2026) */
   arSize(); AR.onSize=function(){ arSize(); if(AR)AR.fs=null; };   /* a turned screen: the direction jumps, so the smoothing starts again */ window.addEventListener('resize',AR.onSize);
   arPointers(); arSensors(); arCamera(); arSay('Reading the ground…');
@@ -2734,7 +2755,7 @@ async function arOpen(){
   arSay(); arPosPick(AR.at?'at':'gps');
 }
 function arClose(){
-  if(!AR)return; var A=AR; AR=null; cancelAnimationFrame(A.raf);
+  if(!AR)return; var A=AR; AR=null; cancelAnimationFrame(A.raf); if(typeof turnOff==='function')turnOff();      /* Dec 6 2026: full screen ends, the app is upright again */
   if(A.stream)A.stream.getTracks().forEach(function(t){ t.stop(); });
   if(A.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(A.watch);
   window.removeEventListener('resize',A.onSize); window.removeEventListener('deviceorientation',A.onRel,true); window.removeEventListener('deviceorientationabsolute',A.onAbs,true);
@@ -3035,8 +3056,7 @@ function arExif(pos,dirDeg,when){
   function first(exifAt,gpsAt){ var rows=[[0x0131,2,11,txt('Powder Run')],[0x0132,2,20,stamp],[0x8769,4,1,(function(){ var a=[]; b32(a,exifAt); return a; })()]]; if(gps)rows.push([0x8825,4,1,(function(){ var a=[]; b32(a,gpsAt); return a; })()]); return table(rows,8); }
   var n0=first(0,0).length, ex=table([[0x9003,2,20,stamp]],8+n0), tiff=[0x4D,0x4D,0,42,0,0,0,8].concat(first(8+n0,8+n0+ex.length),ex,gps?table(gps,8+n0+ex.length):[]);
   var seg=[0xFF,0xE1]; b16(seg,2+6+tiff.length); return new Uint8Array(seg.concat([0x45,0x78,0x69,0x66,0,0],tiff)); }
-/* the "Turn" button of the camera view: only when the 3D page found that this phone needs it (turnOffer in the page) */
-function arTurnBtn(){ return (typeof TURN!=='undefined'&&TURN.can)?'<button class="arb" id="ar-turn">'+turnWord()+'</button>':''; }
+/* (Dec 6 2026: the "Turn" button of the camera view is gone. The Camera tap makes the page full screen on a phone that needs it: turnOn in the page.) */
 
 /* ---------------- 5. THE TUNE PANEL (Nov 30 2026) ----------------
    Tanner: "you can make a tool with pinch, angle, direction, height ... so I can align it for you".
