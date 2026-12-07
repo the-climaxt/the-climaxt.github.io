@@ -499,7 +499,7 @@ function start(){
     svcMarkers();
     fzApply();                                               /* the freeze band, from the weather copy (FREEZE LINE below) */
     if(typeof edInit==='function') edInit();
-    if(typeof arInit==='function') arInit();                  /* the camera view (AR): its "Camera" pill, admin only for now (src/ar.js, Nov 29 2026) */
+    if(typeof arInit==='function') arInit();                  /* the camera view (AR): its "Camera" pill, for the whole crew since Dec 7 2026 (src/ar.js) */
     turnInit();                                              /* landscape: let the screen turn while this page is open (LANDSCAPE, below; Dec 5 2026) */
     meInit();                                                /* where I am: the blue dot and the "Me" button (WHERE I AM, below; Dec 5 2026) */
     buildZoneSel(); openZone(Q.get('zone')||null,false); embedBar(); topBar();
@@ -2508,15 +2508,19 @@ function edShapeIt(){ var f=ED.pending; if(!f||!f.geometry||f.geometry.type!=='L
    phone's TURNS, not your steps. For a face a kilometre away, steps do not show.
 
    WHO SEES IT
-   AR_ADMIN_ONLY = true: only a phone with admin on (More tab, five taps on the version line) gets the "Camera"
-   pill. Set it to false to give it to the whole crew (Tanner's word first). On the PC's local 3D Editor
-   (localhost) the address option &ar=1 shows the pill for tests.
+   AR_ADMIN_ONLY = false (Dec 7 2026; Tanner: "Make it live for every mountain"): everybody who opens a hill's 3D map
+   gets the "Camera" pill. true = only a phone with admin on (More tab, five taps on the version line); that was the
+   test time, Nov 29 to Dec 6 2026.
+   AR_TOOLS_ADMIN_ONLY = true: the "Tune" button (the alignment sliders) and the "Photo" button (load a saved picture)
+   show only with admin on. The crew lines the picture up with a drag and a pinch. Set it to false to give both to
+   everybody. On the PC's local 3D Editor (localhost) the address option &ar=1 counts as admin, for tests.
 
    THIS FILE IS PASTED INTO 3d.html by build_viewer.py at the marker AR_JS. It uses the page's own data
    (MAN = the hill's lists, GEOM = the lines with heights, NAMES = the names, PARTS = the unlocked hill file). */
 
 /* ---------------- KNOBS: every number you may want to change ---------------- */
-var AR_ADMIN_ONLY=true;
+var AR_ADMIN_ONLY=false;         /* who gets the Camera pill: false = everybody (since Dec 7 2026) */
+var AR_TOOLS_ADMIN_ONLY=true;    /* who gets the Tune and Photo buttons: true = admin only */
 var AR_KNOB={
   fovLongDeg:63,     /* how wide the camera sees along the LONG side of its picture, in degrees. The first guess; a two-finger pinch changes it and the phone keeps the new value. */
   eyeM:1.7,          /* your eyes above the snow, metres */
@@ -2667,6 +2671,9 @@ function arPick(lines,x,y,maxPx){
 }
 
 /* ---------------- 4. THE SCREEN ---------------- */
+/* arAdmin(): is admin on, on this phone? (More tab, five taps on the version line; or &ar=1 on the PC's local 3D Editor) */
+function arAdmin(){ var local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&Q.get('ar')==='1';
+  try{ return local||localStorage.getItem('admin')==='1'; }catch(e){ return local; } }
 function arAllowed(){
   var local=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&Q.get('ar')==='1';
   if(!AR_ADMIN_ONLY)return true;
@@ -2709,6 +2716,8 @@ var AR_CSS='#ar{position:fixed;inset:0;z-index:30;background:var(--pr-ink);color
  +'#ar-bot{gap:6px;padding:5px calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 6px) calc(env(safe-area-inset-left) + 10px)}'
  +'#ar #ar-chips{flex:1 1 0;min-width:110px;order:0}#ar .arb{padding:6px 10px;min-height:32px}#ar select{max-width:280px;padding:6px 12px;min-height:32px}#ar-say.hint{display:none}'
  +'#ar #ar-pins{max-height:48vh}.art{margin:0}.art input[type=range]{height:26px}}';
+/* Dec 7 2026: a phone without admin gets the class "crew" on the camera view (arOpen); its Tune and Photo buttons do not show */
+AR_CSS+='#ar.crew #ar-ph,#ar.crew #ar-tn{display:none!important}';
 var AR_HINT='Drag: put the cream ridge line on the real ridge. Pinch: fit the size. Tap a line: its name.';
 function arSay(t){ if(AR&&AR.say){ AR.say.textContent=t||AR_HINT; AR.say.classList.toggle('hint',!t); arPopPos(); } }
 /* the name pop-up sits just above the bottom bar, however tall that bar is right now */
@@ -2731,6 +2740,7 @@ async function arOpen(){
    +'<button id="ar-shot" aria-label="Save this picture with the lines on it"></button><div id="ar-flash"></div>'
    +'<div id="ar-pop"><div><b id="ar-nm"></b><small id="ar-sub"></small><button id="ar-popx" aria-label="Clear the selection">&#10005;</button></div></div>'
    +'<div id="ar-bot">'+arTuneHtml()+'<button class="arb" id="ar-fz">Freeze</button><button class="arb" id="ar-lk" style="display:none"></button><button class="arb" id="ar-ph">Photo</button><button class="arb" id="ar-rs">&#10227; Reset</button><button class="arb" id="ar-tn">Tune</button><input type="file" accept="image/*" id="ar-file" style="display:none"><div id="ar-say"></div></div>';
+  if(AR_TOOLS_ADMIN_ONLY&&!arAdmin())el.classList.add('crew');      /* Dec 7 2026: no Tune and no Photo button without admin (AR_CSS) */
   document.body.appendChild(el);
   var fov=AR_KNOB.fovLongDeg; try{ var sv=parseFloat(localStorage.getItem('pr-ar-fov')); if(sv>20&&sv<120)fov=sv; }catch(e){}
   var steady=AR_KNOB.steady; try{ var ss=parseFloat(localStorage.getItem('pr-ar-steady')); if(ss>=0&&ss<=10)steady=ss; }catch(e){}

@@ -4211,11 +4211,7 @@ function rMore(){
   if(adminOn()){
     h+='<div class="card"><h2>'+ic('warning',14)+' Test mode (admin)</h2><div class="xs muted" style="margin-bottom:8px">Pretend it’s a different date/time. Set it to <b>Jul 4</b> to preview example storm/ski conditions on the Snow tab.</div><input class="inp" type="datetime-local" id="testInput"><div style="margin-top:8px"><button class="btn pri" onclick="setTest()">Set test time</button> <button class="btn" onclick="clearTest()">Reset to now</button></div></div>';
     h+=tripAccessCard();   /* M19: the card lives next to adminReEncrypt() */
-    /* TEST HILL (admin) - start. Nov 29 2026: Winter Park is in maps/3d only to test the camera view (AR) near Denver.
-       It is in no list that the crew sees (not in BUNDLES3D, not in "Save 3D maps"); this card is its only door.
-       To take Winter Park out: delete from this line to "TEST HILL (admin) - end" (04-app-build/3d/ar/AR-VIEW-BUILD-PLAN.md, section 10). */
-    h+='<div class="card"><h2>'+ic('mountain',14)+' Test hill (admin)</h2><div class="xs muted" style="margin-bottom:8px">Winter Park, for the camera view test. In its 3D map, tap <b>Camera</b>. The crew does not see this card.</div><a class="btn" href="3d.html?m=winterpark'+z3dV('winterpark')+'">'+ic('mountain',14)+' Winter Park 3D map</a></div>';
-    /* TEST HILL (admin) - end */
+    /* (Dec 7 2026: the "Test hill (admin)" card for Winter Park was here. Tanner: "Lose Winter Park". _work/data/ar_crew_release_dec7.py) */
     h+='<div class="card"><h2>Trip data (admin)</h2>'
      +'<label class="lk" style="cursor:pointer"><div style="flex:1">Import updated data<small>load a new trip-data.json</small></div><span>＋</span><input type="file" hidden accept="application/json,.json" onchange="importData(this)"></label>'
      +'<div class="lk" onclick="exportData()"><div style="flex:1">Export decrypted data<small>plain-JSON backup of everything (keep it private)</small></div><span>⬇</span></div>'
