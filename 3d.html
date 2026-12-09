@@ -296,7 +296,7 @@ return maplibregl$1;
 var RUN_ROUND_ENDS=true, CAP_STEPS=8,   /* ROUND ENDS (Tanner, Nov 30 2026: "Can we update the 3D map to round ends?"): each end of a run ribbon is closed with a half circle made of 8 slices. false = square ends, as before. */
     RUN_WIDTH_M=9, RUN_LIFT_M=4.5, LIFT_WIDTH_M=6, LIFT_LIFT_M=12, TOWER_EVERY_M=100, TOWER_HALF_M=9, TOWER_WIDTH_M=4,
     TOWER_MAX_OFF_M=60,   /* a listed tower farther than this from its lift line is not drawn (Dec 8 2026: real tower places, see "REAL TOWER PLACES" below) */
-    BUILDINGS_FROM_ZOOM=13, BUILDING_COLOUR='#CFC6B6', BUILDING_OPACITY=1,   /* buildings as blocks (Dec 8 2026, first version; see "BUILDINGS" below). &bld=0 in the address leaves them out */
+    BUILDINGS_FROM_ZOOM=13, BUILDING_COLOUR='#CFC6B6', BUILDING_OPACITY=1, ROOF_RGB=[0.60,0.58,0.57], WALL_RGB=[0.74,0.70,0.63],   /* roofs a mid grey: a near-white roof (0.90) could not be told from the snow around it */   /* ROOF_RGB / WALL_RGB: the measured roofs and their walls (Dec 8 2026, see "ROOFS" below); 0..1 for red, green, blue */   /* buildings as blocks (Dec 8 2026, first version; see "BUILDINGS" below). &bld=0 in the address leaves them out */
     AREA_WIDTH_M=4, AREA_LIFT_M=2, AREA_EDGE_ALPHA=0.14, AREA_GLOW_M=60, AREA_GLOW_ALPHA=0.24, SHADOW_LIFT_M=0.8,   /* glades: a faint edge until picked, then a soft glow that fades out past the edge (Tanner, Sep 4: "the edge of a glade is a little hard to exactly nail down") */ SHADOW_RUN_OFFSET_M=5, SHADOW_LIFT_OFFSET_M=14,
     SHADOW_RGBA=[0x20/255,0x24/255,0x2c/255,0.22], HI_PULSE_MS=1500,
     LIFT_FROM_ZOOM=15.5, LIFT_PER_ZOOM_M=22, LIFT_MAX_M=110, XRAY_BELOW_ZOOM=14.2, MIN_WIDTH_PX=2.2,
@@ -500,7 +500,7 @@ function start(){
        outlines and the lidar) is a block that stands on the ground, as tall as its measured height x the map's relief. One flat top for
        each building: measured roof planes are a later build. Under the ribbon layer, so runs, lifts and trees draw over it. */
     if(GEOM.buildings&&GEOM.buildings.length&&Q.get('bld')!=='0'){
-      map.addSource('buildings',{type:'geojson',data:{type:'FeatureCollection',features:GEOM.buildings.map(function(b){ return {type:'Feature',properties:{h:b[0]},geometry:{type:'Polygon',coordinates:[b[1]]}}; })}});
+      map.addSource('buildings',{type:'geojson',data:{type:'FeatureCollection',features:GEOM.buildings.filter(function(b){ return !b[2]; }).map(function(b){   /* a building with the mark 1 has a measured roof: the ribbon layer draws it ("ROOFS") */ return {type:'Feature',properties:{h:b[0]},geometry:{type:'Polygon',coordinates:[b[1]]}}; })}});
       map.addLayer({id:'buildings',type:'fill-extrusion',source:'buildings',minzoom:BUILDINGS_FROM_ZOOM,paint:{'fill-extrusion-color':BUILDING_COLOUR,'fill-extrusion-height':['*',['get','h'],(EXAG||MAN.camera.exaggeration||1)],'fill-extrusion-base':0,'fill-extrusion-opacity':BUILDING_OPACITY}}); }
     map.addLayer(ribbons);
     $('gate').style.display='none';
@@ -683,7 +683,7 @@ function setTrees(on){ SHOW_TREES=on; if(ribbons){ ribbons.showTrees=on; if(map)
 function setExag(x){   /* kept for the console / &lab work; the drawer no longer offers it */
   EXAG=x;
   if(map&&map.getTerrain()) map.setTerrain({source:'terrain',exaggeration:x});
-  if(ribbons&&ribbons.gl){ ribbons.exag=x; ribbons.build(ribbons.gl); ribbons.buildTrees(ribbons.gl); }
+  if(ribbons&&ribbons.gl){ ribbons.exag=x; ribbons.build(ribbons.gl); ribbons.buildTrees(ribbons.gl); ribbons.buildRoofs(ribbons.gl); }
   if(!SEL) renderDrawer(); if(map)map.triggerRepaint();
 }
 
@@ -1458,6 +1458,10 @@ Ribbons3D.prototype.onAdd=function(map,gl){
   var tp=gl.createProgram(); gl.attachShader(tp,mk(gl.VERTEX_SHADER,TREE_VS)); gl.attachShader(tp,mk(gl.FRAGMENT_SHADER,TREE_FS)); gl.linkProgram(tp);
   if(!gl.getProgramParameter(tp,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(tp));
   this.treeProg=tp;
+  /* ROOFS: one small program, a corner and its colour (the light is worked out once for each flat piece in buildRoofs) */
+  var rp=gl.createProgram(); gl.attachShader(rp,mk(gl.VERTEX_SHADER,'#version 300 es\nprecision highp float;\nuniform mat4 u_matrix;uniform float u_lift;\nin vec3 a_pos;in vec3 a_col;out vec3 v_col;\nvoid main(){gl_Position=u_matrix*vec4(a_pos.xy,a_pos.z+u_lift,1.0);v_col=a_col;}')); gl.attachShader(rp,mk(gl.FRAGMENT_SHADER,TREE_FS)); gl.linkProgram(rp);
+  if(!gl.getProgramParameter(rp,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(rp));
+  this.roofProg=rp;
   this.reachTex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,this.reachTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,LOOKUP_W,1,0,gl.RED,gl.UNSIGNED_BYTE,this.reachData);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
@@ -1469,8 +1473,33 @@ Ribbons3D.prototype.onAdd=function(map,gl){
   var lp=gl.createProgram(); gl.attachShader(lp,mk(gl.VERTEX_SHADER,LABEL_VS)); gl.attachShader(lp,mk(gl.FRAGMENT_SHADER,LABEL_FS)); gl.linkProgram(lp);
   if(!gl.getProgramParameter(lp,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(lp));
   this.labelProg=lp;
-  this.build(gl); this.buildTrees(gl); this.buildLabels(gl);
+  this.build(gl); this.buildTrees(gl); this.buildRoofs(gl); this.buildLabels(gl);
   var self=this; if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ if(self.gl){ self.buildLabels(self.gl); if(self.map)self.map.triggerRepaint(); } });   /* the app font arrives a moment later: repaint the names in it */
+};
+/* ROOFS (Dec 8 2026; Tanner: "Where we have good enough data, I want the roof planes to be accurate, too" ... "Do the roof planes").
+   The map package can carry measured roofs (geometry part "roofs", written by 04-app-build/3d/towers/make_roof_planes.py from the
+   lidar): for each building [longitude, latitude, roof numbers, wall numbers]. The numbers come in twelves, one four-corner flat
+   piece each: for each corner the longitude and latitude in 1e-7 degrees from the building's own point, then the height above sea
+   level in decimetres. Each piece is two triangles. Its light is worked out here, once: the piece's own direction against the sun,
+   the way the tree cones are lit; a wall is a little darker than a roof. Drawn with the depth test on, like the trees, so a near
+   building hides a far one. A building that has a roof here is left out of the flat-topped blocks (the mark 1 in "buildings"). */
+Ribbons3D.prototype.buildRoofs=function(gl){
+  if(this.roofVao){ gl.deleteVertexArray(this.roofVao); this.roofVao=null; this.roofCount=0; }
+  var R=this.geom.roofs; if(!R||!R.length||!this.roofProg||Q.get('bld')==='0')return;
+  var o=maplibregl.MercatorCoordinate.fromLngLat({lng:this.centre[0],lat:this.centre[1]},0), unit=o.meterInMercatorCoordinateUnits(), ex=this.exag, out=[];
+  function pieces(lon0,lat0,q,rgb,wall){ for(var i=0;i+11<q.length;i+=12){ var P=[];
+      for(var k=0;k<4;k++){ var m=maplibregl.MercatorCoordinate.fromLngLat({lng:lon0+q[i+3*k]/1e7,lat:lat0+q[i+3*k+1]/1e7},0); P.push([m.x-o.x,m.y-o.y,q[i+3*k+2]/10*ex*unit]); }
+      var ax=P[1][0]-P[0][0],ay=P[1][1]-P[0][1],az=P[1][2]-P[0][2],bx=P[3][0]-P[0][0],by=P[3][1]-P[0][1],bz=P[3][2]-P[0][2];
+      var nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,nl=Math.hypot(nx,ny,nz)||1; if(nz<0){nx=-nx;ny=-ny;nz=-nz;}
+      var d=(nx*SUN[0]+ny*SUN[1]+nz*SUN[2])/nl, l=wall?0.70+0.30*Math.abs(d):0.72+0.28*Math.max(0,d);   /* a soft light: 0.55+0.45 (the trees' light) made steep roof sides almost black */
+      [0,1,2,0,2,3].forEach(function(k){ out.push(P[k][0],P[k][1],P[k][2],rgb[0]*l,rgb[1]*l,rgb[2]*l); }); } }
+  R.forEach(function(b){ pieces(b[0],b[1],b[3]||[],WALL_RGB,true); pieces(b[0],b[1],b[2]||[],ROOF_RGB,false); });
+  if(!out.length)return;
+  var vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+  var vb=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,vb); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(out),gl.STATIC_DRAW);
+  var aP=gl.getAttribLocation(this.roofProg,'a_pos'),aC=gl.getAttribLocation(this.roofProg,'a_col');
+  gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP,3,gl.FLOAT,false,24,0); gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC,3,gl.FLOAT,false,24,12);
+  gl.bindVertexArray(null); this.roofVao=vao; this.roofCount=out.length/6;
 };
 Ribbons3D.prototype.buildTrees=function(gl){
   if(this.treeVao){ gl.deleteVertexArray(this.treeVao); this.treeVao=null; this.treeCount=0; }
@@ -1698,6 +1727,13 @@ Ribbons3D.prototype.render=function(gl,args){
     var treeSink=Math.min(TREE_SINK_MAX_M,Math.max(0,LIFT_FROM_ZOOM-zoom)*TREE_SINK_PER_ZOOM_M)*this.unitPerMetre;
     gl.uniform1f(gl.getUniformLocation(this.treeProg,'u_lift'),-treeSink); gl.uniform3fv(gl.getUniformLocation(this.treeProg,'u_rgb'),TREE_RGB);
     gl.bindVertexArray(this.treeVao); gl.drawArraysInstanced(gl.TRIANGLES,0,TREE_SIDES*3,this.treeCount); gl.bindVertexArray(null);
+  }
+  /* the measured roofs and their walls (ROOFS above): solid things too, drawn like the trees and sunk with them when zoomed out */
+  if(this.roofVao&&this.roofCount&&zoom>=BUILDINGS_FROM_ZOOM){
+    gl.useProgram(this.roofProg); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.roofProg,'u_matrix'),false,M32);
+    gl.uniform1f(gl.getUniformLocation(this.roofProg,'u_lift'),-Math.min(TREE_SINK_MAX_M,Math.max(0,LIFT_FROM_ZOOM-zoom)*TREE_SINK_PER_ZOOM_M)*this.unitPerMetre);
+    gl.bindVertexArray(this.roofVao); gl.drawArrays(gl.TRIANGLES,0,this.roofCount); gl.bindVertexArray(null);
   }
   gl.useProgram(this.prog); if(zoom<XRAY_BELOW_ZOOM)gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
   var u=function(n){return gl.getUniformLocation(this.prog,n);}.bind(this);
