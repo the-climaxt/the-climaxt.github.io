@@ -4212,6 +4212,14 @@ function rMore(){
     h+='<div class="card"><h2>'+ic('warning',14)+' Test mode (admin)</h2><div class="xs muted" style="margin-bottom:8px">Pretend it’s a different date/time. Set it to <b>Jul 4</b> to preview example storm/ski conditions on the Snow tab.</div><input class="inp" type="datetime-local" id="testInput"><div style="margin-top:8px"><button class="btn pri" onclick="setTest()">Set test time</button> <button class="btn" onclick="clearTest()">Reset to now</button></div></div>';
     h+=tripAccessCard();   /* M19: the card lives next to adminReEncrypt() */
     /* (Dec 7 2026: the "Test hill (admin)" card for Winter Park was here. Tanner: "Lose Winter Park". _work/data/ar_crew_release_dec7.py) */
+    /* 3D EDITOR LINKS (Dec 10 2026). Tanner: "give me the link to the 3d checker. also, can that link live in my admin mode in the app?"
+       then "Go ahead, you can publish". One row for each hill that has a 3D map (BUNDLES3D), in trip order. A row opens that hill's 3D
+       page in edit mode (3d.html?m=<hill>&edit=1): the page where a drawn line is checked and moved. z3dV(k) adds the map's build stamp
+       (&v=...), the same as every other 3D address the app makes, so the page loads the newest map. Admin only: the crew does not see
+       this card. The change script (a record): _work/data/admin_3d_editor_card_dec10.py; the test: _work/tests/test_admin_3d_editor_card.py */
+    h+='<div class="card"><h2>'+ic('mountain',14)+' 3D editor (admin)</h2><div class="xs muted" style="margin-bottom:8px">Open a hill’s 3D map in edit mode, to check or move a line.</div>'
+     +hillOrder().filter(function(k){ return BUNDLES3D[k]; }).map(function(k){ return '<a class="lk" href="3d.html?m='+encodeURIComponent(k)+'&amp;edit=1'+z3dV(k)+'" style="color:inherit"><div style="flex:1">'+esc((D.resorts[k]||{}).name||k)+'</div><span>›</span></a>'; }).join('')
+     +'</div>';
     h+='<div class="card"><h2>Trip data (admin)</h2>'
      +'<label class="lk" style="cursor:pointer"><div style="flex:1">Import updated data<small>load a new trip-data.json</small></div><span>＋</span><input type="file" hidden accept="application/json,.json" onchange="importData(this)"></label>'
      +'<div class="lk" onclick="exportData()"><div style="flex:1">Export decrypted data<small>plain-JSON backup of everything (keep it private)</small></div><span>⬇</span></div>'
