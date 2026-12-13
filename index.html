@@ -588,6 +588,8 @@ background:repeating-linear-gradient(115deg,var(--pr-pink) 0 15px,transparent 15
 .board .bv{flex-wrap:wrap}
 .board .br.hd .bv{flex-wrap:nowrap}
 .board .bv .est{flex-basis:100%;text-align:right;font-size:9.5px;font-weight:700;font-style:normal;letter-spacing:.3px;color:var(--pr-text-2);line-height:1.1}
+/* Dec 12 2026: the same mark under a model number in the Yesterday row of a hill card's weather table (its own short line) */
+.cols .v.vb small.est{display:block;font-family:var(--pr-font-app);font-size:9.5px;font-weight:700;letter-spacing:.3px;color:var(--pr-text-2);line-height:1.1;margin-top:3px}
 #stormslot:empty{display:none}
 /* storm coming — the powder alert's layout drawn as an outline: plain card, dashed glacier-blue border, a dashed
    rule under the title where the alert has its filled teal band, no offset shadow on the numbers. Forecast snow
@@ -653,7 +655,7 @@ background:repeating-linear-gradient(115deg,var(--pr-pink) 0 15px,transparent 15
 .seg div:nth-child(2):nth-last-child(2){flex:1.7}   /* the middle of three gets room for a place name */
 .seg div.on{background:var(--pr-card);color:var(--ht,var(--pr-blue-text))}
 /* the 7-day forecast rows */
-.fc{display:grid;grid-template-columns:minmax(0,1fr) 58px 68px 44px 50px;font-size:13px}
+.fc{display:grid;grid-template-columns:minmax(0,1fr) 58px 68px 44px 76px;font-size:13px}
 .fc>div{padding:6px 0;border-bottom:1px solid var(--pr-hairline);min-width:0}
 .fc>div.h{font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--ht);text-align:right;padding-bottom:4px}
 .fc>div.h:first-child{text-align:left}
@@ -664,6 +666,19 @@ background:repeating-linear-gradient(115deg,var(--pr-pink) 0 15px,transparent 15
 .fc>div.v.sn{font-family:var(--pr-font-app);font-weight:700;font-size:16px;color:var(--ht);line-height:1}
 .fc>div.v.sn.z{font-family:var(--pr-font-app);font-weight:400;font-size:13px;color:var(--pr-text-muted)}
 .fc>div:nth-last-child(-n+5){border-bottom:none}
+/* Dec 10 2026 — the blended forecast. The Snow column is 76px wide (it was 50) to hold the range line and a model's name. */
+/* the range (lowest to highest model) under the big snow number */
+.fc>div.v.sn small{display:block;font-family:var(--pr-font-app);font-size:10.5px;font-weight:600;color:var(--pr-text-2);margin-top:4px;letter-spacing:0}
+/* the Snow header as a drop-down: the label is what shows; the phone's own picker lies over it, invisible */
+.fc>div.h.fcpick{position:relative;white-space:nowrap}
+.fc>div.h.fcpick select{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;font:inherit;font-size:16px;cursor:pointer}
+/* the long-term outlook: days 8-15 as one strip (the Recent snow strip with 8 day columns); .w = a range with a two-digit end,
+   like 0–12″ or 10–24″, in smaller letters (smaller again on a narrow phone, see the 360px rule below) */
+.rs.out{grid-template-columns:54px repeat(8,minmax(0,1fr));font-size:11.5px}
+.rs.out>div:nth-last-child(-n+9){border-bottom:none}
+.rs.out>div.w{font-size:10px;letter-spacing:-.3px}
+/* Storm coming: the range sits in the small line under the big number, before the height; a long line may wrap */
+.card.storm .prow .pin small{white-space:normal;max-width:150px;margin-left:auto}
 /* recent snow as a 7-day strip: dates across, summit / mid / base down */
 .rs{display:grid;grid-template-columns:62px repeat(7,minmax(0,1fr));font-size:12.5px;column-gap:2px}
 .rs>div{padding:4px 0;border-bottom:1px solid var(--pr-hairline);min-width:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -704,7 +719,7 @@ background:repeating-linear-gradient(115deg,var(--pr-pink) 0 15px,transparent 15
 .board .bv small{font-size:11px;font-weight:600;color:var(--pr-text-2)}
 .board .br.hd .bv b{font-size:12px}.board .br.hd .bv small{font-size:10.5px}
 .board .seg{margin:0 0 8px}
-@media (max-width:360px){ .cols{grid-template-columns:minmax(0,1fr) 60px 70px 60px} .fc{grid-template-columns:minmax(0,1fr) 52px 62px 40px 46px} }
+@media (max-width:360px){ .cols{grid-template-columns:minmax(0,1fr) 60px 70px 60px} .fc{grid-template-columns:minmax(0,1fr) 52px 62px 40px 70px} .rs.out>div.w{font-size:9px;letter-spacing:-.5px} }
 /* phone-only small-caps label above the route strip (desktop uses the sec() header) */
 .plabel{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--pr-text-muted);margin:4px 4px 9px;display:flex;align-items:center;gap:5px}
 /* route strip: the 7 stops as a horizontal chain of chips (scrolls on a phone) */
@@ -2466,6 +2481,10 @@ function cachePut(key,data){ try{ localStorage.setItem(key,JSON.stringify({ts:Da
    d = the report's date at the hill; nd = the page carries no date (d is then the day its numbers last changed);
    at = when the script last read it; on = overnight. A number sits at the height where the resort measures it.
    THE RULE: a resort number when there is one, else the weather model's number MARKED "est.".
+   (Dec 12-13 2026: two other ways were built on a test copy and dropped by Tanner - "reported" on the resort's
+   numbers, then no mark at all. With no mark a row mixes the two kinds unseen, and a resort page that cannot
+   be read no longer shows. His word on Dec 13: "back to est". Do not change the mark without him.)
+   · The hill card's Yesterday row (Dec 12 2026): a report dated TODAY gives its 24-hour number (renderHill).
    · Powder alert: a report dated TODAY (the hill's own date) decides the alert and gives the numbers.
    · Snow so far: a report from the last 2 days gives the 7-day and the season numbers.
    Kept 15 min in localStorage (repCache). repGet(cb) calls cb at once with the copy it has (null when it has
@@ -2487,6 +2506,59 @@ function repRecent(rep,wx,k){ var h=repHill(rep,k); if(!h)return null; if(h.nd)r
 /* repIn(report, height, field) — one resort number in inches; null when the resort does not give it */
 function repIn(h,l,f){ var q=h&&h.p&&h.p[l]; return (q&&q[f]!=null)?toIn(q[f]):null; }
 var EST='<i class="est">est.</i>';   /* the mark beside a number that came from the weather model */
+
+/* ---- 0b. The blended forecast (Dec 10 2026) ----
+   Until Dec 10 2026 every forecast number came from one weather model. Now the crew's Google script reads 11
+   models every 2 hours (04-app-build/powder-run-apps-script.gs, "Snow forecast"; the plan with Tanner's decisions
+   is 04-app-build/snow-feed/SNOW-BLEND-PLAN.md) and the app asks it for one small answer:
+   GET runsUrl?fc=1 (+ the crew token) →
+   {ok, at, show, models:[[key, header, drop-down line]…], hills:{hill:{d0, base|mid|summit:{b, lo, hi, m}}}} — centimetres.
+   at = when the script last read the models · d0 = the date of the first day at the hill · b = the blend, 7 days
+   (the big number) · lo / hi = the lowest and the highest model, 15 days (the range) · m = each model's own days
+   (a model's list stops where the model stops). null = no number for that day.
+   WHERE IT SHOWS: the Snow tab's 7-day forecast (the big number + the range, the model drop-down, the long-term
+   outlook), Home's Storm coming card and, since Dec 12 2026 (Tanner: "yes", they all use the blend), the two
+   "Today" places: the Today row of the weather table at the top of a hill card, and the snow cells of Home's
+   today / tomorrow card. There it is the blend's number alone, with no range (daySnow, below).
+   The powder alert, Snow so far, the Yesterday row and the freeze line do not use it.
+   THE SAFE RULE: no answer (offline with no copy, the script not updated yet, a wrong token, the Jul 4 demo), or
+   a copy that the script made more than FC_MAX_AGE ago = the app shows its own one-model forecast with no
+   range, exactly as before Dec 10.
+   Kept FC_TTL (60 min) in localStorage (fcCache). fcGet(cb) calls cb at once with the copy it has (null when it
+   has none) and a second time when a newer answer arrives, so a card never waits for the script. FC_LAST is the
+   copy the Snow tab draws from. A day is found by its DATE (fcIdx), so a copy saved last night still lines up
+   with this morning's rows. */
+var FC_TTL=60*60*1000, FC_MAX_AGE=12*60*60*1000, FC_PENDING=null, FC_LAST=null;
+var FC_PICK={};   /* hill → what its forecast shows: 'blend' (the default) or one model's key. Never saved: it goes back to the blend each time the forecast opens */
+function fcGood(j){ return !!(j&&j.ok&&j.at&&j.hills&&typeof j.hills==='object'&&Array.isArray(j.models)); }
+function fcGet(cb){ if(isDemo()||!D.runsUrl){ FC_LAST=null; cb(null); return; } var c=cacheGet('fcCache',FC_TTL); if(fcGood(c)){ FC_LAST=c; cb(c); return; }
+  var old=cacheStale('fcCache'); if(!fcGood(old))old=null; FC_LAST=old; cb(old);
+  if(!FC_PENDING){ try{ FC_PENDING=crewGet(D.runsUrl+'?fc=1').then(function(j){ FC_PENDING=null; if(!fcGood(j))return null; cachePut('fcCache',j); return j; }).catch(function(){ FC_PENDING=null; return null; }); }catch(e){ FC_PENDING=null; return; } }   /* crewGet needs gnar-score.js: if that file did not load there is no blend, and the cards must still draw */
+  FC_PENDING.then(function(j){ if(j){ FC_LAST=j; cb(j); } }); }
+/* fcOn(fc) — true when there is a blend to show: a good answer that the script made less than FC_MAX_AGE ago */
+function fcOn(fc){ return fcGood(fc)&&(Date.now()-fc.at)<FC_MAX_AGE; }
+/* fcPoint(fc, hill, height) — that point's forecast {d0, b, lo, hi, m}, or null (then the phone's own forecast shows) */
+function fcPoint(fc,k,l){ if(!fcOn(fc))return null; var h=fc.hills[k], p=h&&h[l]; return (p&&h.d0&&p.lo&&p.hi&&p.m)?{d0:h.d0,b:p.b||[],lo:p.lo,hi:p.hi,m:p.m}:null; }
+/* fcIdx(point, date) — which of the point's days a date is: 0 = its first day; under 0 = before it */
+function fcIdx(f,dt){ return Math.round((dObj(dt)-dObj(f.d0))/864e5); }
+/* fcVal(list, i) — that day's number in inches; null when the list has no number for the day */
+function fcVal(a,i){ var v=(a&&i>=0&&i<a.length)?a[i]:null; return v==null?null:v/2.54; }
+/* fcRange(lo, hi, big) — the small line under a big number, in whole inches. All three arguments are inches.
+   · a day the blend calls dry: "up to 3″" when the highest model rounds to 1″ or more, else '';
+   · any other day: "1–5″" (the low end rounds down; the high end rounds to the nearest and is never under the
+     big number); '' when the models are within one inch of each other (they agree: a range would be noise). */
+function fcRange(lo,hi,big){ if(lo==null||hi==null)return ''; var b=Math.round(hi);
+  if(big==null||!(big>0.05))return b<1?'':('up to '+b+'″');
+  if(hi-lo<1)return '';
+  return Math.floor(lo+0.05)+'–'+Math.max(b,Math.ceil(big-0.05))+'″'; }
+/* fcModels(fc, point) — the models that have numbers at this point, in the script's order: [[key, header, drop-down line]…] */
+function fcModels(fc,f){ return fc.models.filter(function(m){ return f.m[m[0]]&&f.m[m[0]].length; }); }
+/* daySnow(fc, wx, hill, height, offset) — a day's forecast snow in inches for the "Today" places (Dec 12 2026):
+   the blend's number for that DATE when there is one, else the phone's own one-model number (the safe rule).
+   offset: 0 = today, 1 = tomorrow, on the hill's own clock. null = no number at all. */
+function daySnow(fc,wx,k,l,off){ var p=wxOf(wx,k,l); if(!p)return null; var f=fcPoint(fc,k,l), dt=(p.d&&p.d.time)?dayVal(p,'time',off):null, b=(f&&dt)?fcVal(f.b,fcIdx(f,dt)):null; return b!=null?b:snowIn(p,off); }
+/* dayPlus('2027-02-13', n) — the date n days later */
+function dayPlus(s,n){ var d=dObj(s); return ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12)); }
 
 /* ---- 1. Powder alert ----
    The one loud card on Home. Shows when a hill got POW_MID inches or more at mid, or POW_TOP or more at the
@@ -2533,28 +2605,40 @@ function fillPow(){ if(!$('powslot'))return; wxGet(function(wx){ repGet(function
 /* ---- 1b. Storm coming (Nov 16 2026) ----
    The powder alert's quiet partner: FORECAST snow, not fallen snow, so it is drawn as an outline (dashed border,
    no filled band) and cannot be read as snow on the ground. A hill shows when any single day of the next
-   STORM_DAYS days (tomorrow onward) has STORM_IN inches or more in the forecast at any of its three heights.
+   days (tomorrow onward) has STORM_IN inches or more in the forecast at any of its three heights.
    One row per hill: the day ("Wed Nov 18"), or each day with its inches when more than one qualifies
    ("Wed 8″ · Thu 12″"); at the right the biggest day's inches and the height it is forecast at. Biggest first.
    Rows wear the hill's colour and tap through to its card on the Snow tab. Nothing qualifies → no card. It sits
    directly under the powder alert. */
-var STORM_IN=6, STORM_DAYS=3, WDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-/* stormRows(wx) — [{k: hill, r: resort, days: [{v: inches, l: height, dt: 'YYYY-MM-DD'}], top: the biggest day}].
+/* Dec 10 2026 — the blend (see "0b. The blended forecast"). With a blended forecast:
+   · the number is the BLEND, and the card looks STORM_DAYS_FC (5) days ahead (Tanner, Dec 10 2026);
+   · only the blend's own number can put a hill on the card. The top of the range alone never does (Tanner, Dec 10);
+   · the range (lowest to highest model) sits under the big number, before the height: "6–13″ · summit";
+   · a day with no blend number at any height does not count;
+   · the script sends centimetres to one decimal, so a blend of exactly 6″ arrives as 5.98″. A blend that SHOWS as
+     6″ must count, so the blend is compared with STORM_IN less 0.05 (the phone's one model is compared as before).
+   With no blended forecast (fcOn false) the card is as it was: the phone's one model, STORM_DAYS (3) days, no range. */
+var STORM_IN=6, STORM_DAYS=3, STORM_DAYS_FC=5, WDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+/* stormRows(wx, fc) — [{k: hill, r: resort, days: [{v: inches, l: height, dt: 'YYYY-MM-DD', rg: range text}], top: the biggest day}].
    Each day takes the height with the most snow; when two heights tie, the higher one is named. */
-function stormRows(wx){ var rows=[]; hillOrder().forEach(function(k){ var days=[], top=null;
-    for(var off=1;off<=STORM_DAYS;off++){ var best=null; LVLS.forEach(function(l){ var p=wxOf(wx,k,l), v=snowIn(p,off); if(v!=null&&(!best||v>=best.v))best={v:v,l:l,dt:p.d.time[p.day0+off]}; });
-      if(best&&best.dt&&best.v>=STORM_IN){ days.push(best); if(!top||best.v>top.v)top=best; } }
+function stormRows(wx,fc){ var rows=[], blend=fcOn(fc), nd=blend?STORM_DAYS_FC:STORM_DAYS; hillOrder().forEach(function(k){ var days=[], top=null;
+    for(var off=1;off<=nd;off++){ var best=null; LVLS.forEach(function(l){ var p=wxOf(wx,k,l); if(!p)return; var dt=p.d.time[p.day0+off], v=null, rg='';
+        if(blend){ var f=fcPoint(fc,k,l), i=(f&&dt)?fcIdx(f,dt):-1; v=f?fcVal(f.b,i):null; if(v!=null)rg=fcRange(fcVal(f.lo,i),fcVal(f.hi,i),v); }
+        else v=snowIn(p,off);
+        if(v!=null&&(!best||v>=best.v))best={v:v,l:l,dt:dt,rg:rg}; });
+      if(best&&best.dt&&best.v>=STORM_IN-(blend?0.05:0)){ days.push(best); if(!top||best.v>top.v)top=best; } }
     if(top)rows.push({k:k,r:D.resorts[k]||{},days:days,top:top}); });
   rows.sort(function(a,b){ return b.top.v-a.top.v; }); return rows; }
-function stormCardHtml(wx){ if(!wx)return ''; var rows=stormRows(wx); if(!rows.length)return '';
-  var h='<div class="card storm"><div class="powhd"><h2>Storm coming</h2><span class="when">forecast · next '+STORM_DAYS+' days</span></div>';
+function stormCardHtml(wx,fc){ if(!wx)return ''; var rows=stormRows(wx,fc); if(!rows.length)return '';
+  var h='<div class="card storm"><div class="powhd"><h2>Storm coming</h2><span class="when">forecast · next '+(fcOn(fc)?STORM_DAYS_FC:STORM_DAYS)+' days</span></div>';
   rows.forEach(function(x){ var line=x.days.length===1?(WDAY[dObj(x.top.dt).getDay()]+' '+fmtShort(x.top.dt)):x.days.map(function(d){ return WDAY[dObj(d.dt).getDay()]+' '+fmtIn(d.v); }).join(' · ');
     var where=x.top.l==='summit'?'summit':x.top.l==='base'?'base':midShort(x.r);
-    h+='<div class="prow"'+accStyle(x.k)+' onclick="goHill(\''+x.k+'\')"><div class="pn"><div class="ph">'+esc(shortName(x.k))+'<span class="chev">›</span></div><div class="pj">'+esc(line)+'</div></div><div class="pin">'+fmtIn(x.top.v)+'<small>'+esc(where)+'</small></div></div>'; });
+    h+='<div class="prow"'+accStyle(x.k)+' onclick="goHill(\''+x.k+'\')"><div class="pn"><div class="ph">'+esc(shortName(x.k))+'<span class="chev">›</span></div><div class="pj">'+esc(line)+'</div></div><div class="pin">'+fmtIn(x.top.v)+'<small>'+(x.top.rg?esc(x.top.rg)+' · ':'')+esc(where)+'</small></div></div>'; });
   return h+'</div>'; }
-/* stormSlot() / fillStorm() — the same placeholder pattern as the powder alert */
+/* stormSlot() / fillStorm() — the same placeholder pattern as the powder alert. The card draws at once from the
+   copy of the blend it has, and again when a newer one arrives (fcGet). */
 function stormSlot(){ return '<div id="stormslot"></div>'; }
-function fillStorm(){ if(!$('stormslot'))return; wxGet(function(wx){ var el=$('stormslot'); if(el)el.innerHTML=stormCardHtml(wx); }); }
+function fillStorm(){ if(!$('stormslot'))return; wxGet(function(wx){ fcGet(function(fc){ var el=$('stormslot'); if(el)el.innerHTML=stormCardHtml(wx,fc); }); }); }
 
 /* ---- 2. Get-ready one-liner ----
    Replaces the full checklist on Home: "Get ready · 3 of 10 done · next: RCR
@@ -2966,6 +3050,9 @@ function wxDemoSeason(){ var out={}, HS={revelstoke:1.3,whitewater:1.2,kickingho
    base / mid / summit with the heights under the inches, and the freeze line when it is on the mountain (today's
    row only). No card title: the first row is the title. Rows wear the hill's colour and tap through to the Snow
    tab; the drive line keeps its roads link. Pre-trip the card is empty (Jul 4 demo aside). */
+/* Dec 12 2026 — the three snow cells are the BLEND for that day at that height (daySnow, in "0b. The blended
+   forecast"); with no blend they are the phone's one-model numbers, as before. The card draws at once from the
+   copy of the blend the phone has, and again when a newer one arrives. */
 function homeSnowCard(){
   var idx=tripDayIdx(), pairs=[];
   function addDay(lab,d,off){ if(!d)return; if(d.rid)pairs.push({lab:lab,d:d,rid:d.rid,off:off}); else if(d.opts&&d.ski)d.opts.forEach(function(o){ pairs.push({lab:lab,d:d,rid:o,off:off,opt:true}); }); }
@@ -2977,11 +3064,11 @@ function homeSnowCard(){
     h+='<div class="tt"'+accStyle(p.rid)+' onclick="goHill(\''+p.rid+'\')"><div class="between"><div><div class="t1">'+p.lab+' · '+esc(shortName(p.rid))+(p.opt?' <span class="xs muted">(if picked)</span>':'')+'</div><div class="t2">'+p.d.wd+' '+fmtShort(p.d.dt)+'</div></div><span class="pill muted" id="ttt-'+id+'">…</span></div><div class="strip" id="tts-'+id+'"></div><div class="fz" id="ttf-'+id+'"></div>'+(p.d.drive?'<div class="xs" style="margin-top:6px"><a href="'+roadLink(p.d.drive)+'" target="_blank" onclick="event.stopPropagation()">'+ic('car',12)+' '+esc(p.d.drive)+' · check roads ↗</a></div>':'')+'</div>'; });
   return h+'</div>';
 }
-function fillTodaySnow(){ if(!$('todaysnow'))return; wxGet(function(wx){ if(!wx)return;
+function fillTodaySnow(){ if(!$('todaysnow'))return; wxGet(function(wx){ if(!wx)return; fcGet(function(fc){
   [].slice.call(document.querySelectorAll('#todaysnow .strip')).forEach(function(el){ var id=el.id.slice(4), cut=id.lastIndexOf('-'), rid=id.slice(0,cut), off=+id.slice(cut+1), r=D.resorts[rid]; if(!r||!r.elev)return;
-    el.innerHTML=LVLS.map(function(l){ var v=snowIn(wxOf(wx,rid,l),off); return '<div><div class="k">'+esc(lvlLabel(r,l))+'</div><div class="v">'+(v==null?'—':fmtIn(v))+'</div><div class="e">'+ftOf(r.elev[l])+'</div></div>'; }).join('');
+    el.innerHTML=LVLS.map(function(l){ var v=daySnow(fc,wx,rid,l,off); return '<div><div class="k">'+esc(lvlLabel(r,l))+'</div><div class="v">'+(v==null?'—':fmtIn(v))+'</div><div class="e">'+ftOf(r.elev[l])+'</div></div>'; }).join('');
     var m=wxOf(wx,rid,'mid'), t=$('ttt-'+id); if(t)t.textContent=(m&&m.t!=null)?Math.round(m.t)+'°F':'—';
-    var f=$('ttf-'+id), fz=(off===0)?freezeOf(wx,rid):null; if(f)f.textContent=(fz&&fz.slot>0)?freezeText(fz):''; }); }); }
+    var f=$('ttf-'+id), fz=(off===0)?freezeOf(wx,rid):null; if(f)f.textContent=(fz&&fz.slot>0)?freezeText(fz):''; }); }); }); }
 function resortSkiDate(rid){ for(var i=0;i<D.days.length;i++){ if(D.days[i].rid===rid) return D.days[i].dt; } return D.meta.start; }
 /* ===================== SAVING MAPS FOR OFFLINE (Snow tab) — rewritten Sep 24 2026 (M10, M13, R20) =====================
    The service worker (sw.js) keeps ONE copy of each map under /maps/ and remembers which fingerprint it holds.
@@ -3792,6 +3879,7 @@ function toggleTerrain(k){ var el=$('terr-'+k), c=$('terrcar-'+k); if(!el)return
    buttons that open inside the card; then everything the card always carried (links, stash, search, Meet up,
    Suggested runs, lift sheet, Terrain). All nine cards fill from the one shared weather call. */
 function rSnow(){
+  FC_PICK={};   /* Dec 10 2026: a forecast left open comes back on "Snow" (the blend), not on the model picked last time */
   var h=testBanner()+'<div class="hh"><h1>Snow &amp; mountains</h1><div class="sub">'+(isDemo()?ic('warning',14)+' Example storm conditions — set the test date off Jul 4 to exit':'Color = the hill')+'</div></div>';
   h+='<div class="chips">'+hillOrder().map(function(k){ return '<button class="chip" onclick="scrollHill(\''+k+'\')"><span style="background:'+hillAcc(k)[0]+'"></span>'+esc(shortName(k))+'</button>'; }).join('')+'</div>';
   h+='<button class="btn" style="margin:0 0 12px" onclick="saveMapsOffline()">'+ic('map',14)+' Save all maps offline</button> '+s3dButton()+'<div id="mapstat"></div><div id="snowwrap"></div>';
@@ -3802,15 +3890,24 @@ function rSnow(){
   fillSnowTab();
 }
 var WX_OPEN={}, FC_LVL={};   /* which section each card has open; which height its forecast shows (mid by default) */
-function fillSnowTab(){ wxGet(function(wx){ hillOrder().forEach(function(k){ renderHill(k,wx); }); }); }
+/* Dec 10 2026 — it also asks for the blended forecast (fcGet): the cards draw at once from the copy the phone has,
+   and again when a newer one arrives. Dec 12 2026 — and for the resort reports (repGet), for the Yesterday row. */
+function fillSnowTab(){ wxGet(function(wx){ fcGet(function(){ repGet(function(rep){ hillOrder().forEach(function(k){ renderHill(k,wx,rep); }); }); }); }); }
 /* renderHill(hill, wx) — the weather block at the top of a hill card: the four rows across base / mid / summit, then
    the freeze gauge (only when the line is on the mountain). "—" where the service gave nothing. */
-function renderHill(k,wx){ var el=$('snb-'+k); if(!el)return; var r=D.resorts[k]||{}, e=r.elev; if(!wx||!wx[k]||!e){ el.innerHTML='<div class="xs muted">No weather right now.</div>'; return; }
+/* Dec 12 2026 — Yesterday: the resort's own 24-hour number, at the height where the resort measures it, when the
+   resort's report is dated today at the hill (rep = the answer of repGet). It has no mark. The other heights,
+   and a hill with no report from today, show the model's last complete day with "est." under it - the rule of
+   "0. Resort reports". (Until now this row was the model alone: after the Dec 10-11 storm at Lake Louise it
+   showed 4″ when the resort had measured 12″.) So a row can read: base 3″ est. · mid 10″ · summit 12″.
+   Today: the blend for today (daySnow), else the model's number. A forecast carries no mark. */
+function renderHill(k,wx,rep){ var el=$('snb-'+k); if(!el)return; var r=D.resorts[k]||{}, e=r.elev; if(!wx||!wx[k]||!e){ el.innerHTML='<div class="xs muted">No weather right now.</div>'; return; }
   var pts=LVLS.map(function(l){ return wxOf(wx,k,l); });
   var h='<div class="cols"><div></div><div class="ch">Base<small>'+ftOf(e.base)+'</small></div><div class="ch">'+esc(midLabel(r))+'<small>'+ftOf(e.mid)+'</small></div><div class="ch">Summit<small>'+ftOf(e.summit)+'</small></div>';
-  function row(lab,sub,fn,cls){ h+='<div class="rl"><b>'+lab+'</b>'+sub+'</div>'; pts.forEach(function(p){ var v=p?fn(p):null; h+='<div class="v'+(cls||'')+'">'+(v==null?'—':v)+'</div>'; }); }
-  row('Yesterday','new snow',function(p){ var v=snowIn(p,-1); return v==null?null:fmtIn(v); },' vb');
-  row('Today','forecast',function(p){ var v=snowIn(p,0); return v==null?null:fmtIn(v); });
+  function row(lab,sub,fn,cls){ h+='<div class="rl"><b>'+lab+'</b>'+sub+'</div>'; pts.forEach(function(p,i){ var v=p?fn(p,LVLS[i]):null; h+='<div class="v'+(cls||'')+'">'+(v==null?'—':v)+'</div>'; }); }
+  var rh=repToday(rep,wx,k);
+  row('Yesterday','new snow',function(p,l){ var rv=repIn(rh,l,'h24'); if(rv!=null)return fmtIn(rv); var v=snowIn(p,-1); return v==null?null:fmtIn(v)+'<small class="est">est.</small>'; },' vb');
+  row('Today','forecast',function(p,l){ var v=daySnow(FC_LAST,wx,k,l,0); return v==null?null:fmtIn(v); });   /* Dec 12 2026: the blend */
   row('Now','°F',function(p){ return p.t==null?null:Math.round(p.t)+'°'; });
   row('Wind','gusts mph',function(p){ return p.g==null?null:String(Math.round(p.g)); });
   h+='</div>';
@@ -3819,7 +3916,8 @@ function renderHill(k,wx){ var el=$('snb-'+k); if(!el)return; var r=D.resorts[k]
 /* gaugeHtml — the freeze line on a base → summit bar: ticks at base, mid and summit, the teal marker at the 0 °C height */
 function gaugeHtml(fz,e,r,tap){ var span=Math.max(1,e.summit-e.base), p=Math.max(0,Math.min(1,(fz.m-e.base)/span))*100, pm=(e.mid-e.base)/span*100;
   return '<div class="gauge"><div class="gl">'+esc(freezeText(fz))+(tap?'<span class="to3d">3D map ▸</span>':'')+'</div><div class="trk"><div class="bar"></div><div class="tk" style="left:0"></div><div class="tk" style="left:'+pm.toFixed(1)+'%"></div><div class="tk" style="left:100%"></div><div class="mk" style="left:'+p.toFixed(1)+'%"></div><div class="tlb first" style="left:0">Base</div><div class="tlb" style="left:'+pm.toFixed(1)+'%">'+esc(midLabel(r))+'</div><div class="tlb last" style="left:100%">Summit</div></div></div>'; }
-function toggleWx(k,which){ WX_OPEN[k]=(WX_OPEN[k]===which)?null:which; wxGet(function(wx){ renderWxOpen(k,wx); }); }
+function toggleWx(k,which){ if(which==='fc')FC_PICK[k]='blend';   /* Dec 10 2026: the model drop-down goes back to "Snow" each time the forecast opens (Tanner) */
+  WX_OPEN[k]=(WX_OPEN[k]===which)?null:which; wxGet(function(wx){ renderWxOpen(k,wx); }); }
 function setFcLvl(k,l){ FC_LVL[k]=l; wxGet(function(wx){ renderWxOpen(k,wx); }); }
 function renderWxOpen(k,wx){ var box=$('snx-'+k); if(!box)return; var open=WX_OPEN[k];
   ['rec','fc'].forEach(function(w){ var b=$('xb-'+k+'-'+w); if(b){ b.className='btn'+(open===w?' on':''); b.innerHTML=(w==='rec'?'Recent snow ':'7-day forecast ')+(open===w?'▴':'▾'); } });
@@ -3831,13 +3929,47 @@ function recentHtml(k,wx){ var r=D.resorts[k]||{}, m=wxOf(wx,k,'mid'); if(!m)ret
   [['Summit','summit'],[midLabel(r),'mid'],['Base','base']].forEach(function(L){ var p=wxOf(wx,k,L[1]), t=0; h+='<div class="l">'+esc(L[0])+'</div>'; for(var o2=-7;o2<=-1;o2++){ var v=snowIn(p,o2); if(v!=null)t+=v; h+=cellIn(v); } tot[L[1]]=p?t:null; });
   h+='<div class="tot">7-day total · summit '+(tot.summit==null?'—':fmtIn(tot.summit))+' · '+esc(midShort(r))+' '+(tot.mid==null?'—':fmtIn(tot.mid))+' · base '+(tot.base==null?'—':fmtIn(tot.base))+'</div></div></div>'; return h; }
 function cellIn(v){ if(v==null)return '<div class="z">—</div>'; var z=!(v>0.05); return '<div class="'+(z?'z':v>=6?'hi':'')+'">'+(z?'–':fmtIn(v))+'</div>'; }
-/* forecastHtml — a Base / mid / Summit toggle, then a row per day for that height: sky · hi/lo · gusts · snow */
+/* forecastHtml — a Base / mid / Summit toggle, then a row per day for that height: sky · hi/lo · gusts · snow.
+   Dec 10 2026 — with a blended forecast for the point (fcPoint, see "0b. The blended forecast"):
+   · the big snow number is the BLEND, with the range (lowest to highest model) in small text under it;
+   · the "Snow" header is a drop-down (the label is what shows; the phone's own picker lies over it, invisible):
+     "Snow" = the weighted blend, the default; a model's name = that model's own numbers, with no range.
+     For one model an empty cell = the model does not reach that day; "–" = the model says no snow.
+     A model with no numbers at this point is not in the list;
+   · sky, hi / lo and gusts stay the phone's own and do not change with the pick;
+   · under the 7 days comes the long-term outlook (outlookHtml).
+   A day the blend has no number for shows the phone's own one-model number with no range.
+   With no blended forecast at all the rows are as they were before Dec 10 (a plain "Snow" header, no outlook). */
 function forecastHtml(k,wx){ var r=D.resorts[k]||{}, lvl=FC_LVL[k]||'mid', p=wxOf(wx,k,lvl); if(!p)return '';
+  var f=fcPoint(FC_LAST,k,lvl), M=f?fcModels(FC_LAST,f):[], pm=null;
+  M.forEach(function(m){ if(m[0]===FC_PICK[k])pm=m; });   /* pm = the picked model [key, header, line]; null = the blend (also when the picked model has nothing at this height) */
+  var head=!f?'Snow':('<span>'+esc(pm?pm[1]:'Snow')+' ▾</span><select aria-label="Pick the blend or one model" onchange="setFcPick(\''+k+'\',this.value)"><option value="blend"'+(pm?'':' selected')+'>Snow · weighted blend</option>'+M.map(function(m){ return '<option value="'+esc(m[0])+'"'+(m===pm?' selected':'')+'>'+esc(m[2])+'</option>'; }).join('')+'</select>');
   var h='<div class="xp"><div class="xh">7-day forecast</div><div class="seg">'+LVLS.map(function(l){ return '<div class="'+(l===lvl?'on':'')+'" onclick="setFcLvl(\''+k+'\',\''+l+'\')">'+esc(lvlLabel(r,l))+'</div>'; }).join('')+'</div>';
-  h+='<div class="fc"><div class="h"></div><div class="h">Sky</div><div class="h">Hi / lo</div><div class="h">Gusts</div><div class="h">Snow</div>';
+  h+='<div class="fc"><div class="h"></div><div class="h">Sky</div><div class="h">Hi / lo</div><div class="h">Gusts</div><div class="h'+(f?' fcpick':'')+'">'+head+'</div>';
   for(var o=0;o<=6;o++){ var dt=dayVal(p,'time',o); if(!dt)break; var sn=dayVal(p,'snow',o), z=!(sn>0.1), hi=dayVal(p,'hi',o), lo=dayVal(p,'lo',o), g=dayVal(p,'gust',o);
-    h+='<div class="d">'+(o===0?'Today':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dObj(dt).getDay()])+'<small>'+fmtShort(dt)+'</small></div><div class="v sky">'+skyWord(dayVal(p,'code',o))+'</div><div class="v">'+(hi==null?'—':Math.round(hi)+'°')+' / '+(lo==null?'—':Math.round(lo)+'°')+'</div><div class="v">'+(g==null?'—':Math.round(g))+'</div><div class="v sn'+(z?' z':'')+'">'+(z?'–':fmtIn(toIn(sn)))+'</div>'; }
-  return h+'</div></div>'; }
+    var cell='<div class="v sn'+(z?' z':'')+'">'+(z?'–':fmtIn(toIn(sn)))+'</div>';   /* the phone's own one-model number */
+    if(f){ var i=fcIdx(f,dt);
+      if(pm){ var v=fcVal(f.m[pm[0]],i); cell=(v==null)?'<div class="v sn z"></div>':('<div class="v sn'+(v>0.05?'':' z')+'">'+(v>0.05?fmtIn(v):'–')+'</div>'); }
+      else{ var big=fcVal(f.b,i); if(big!=null){ var rg=fcRange(fcVal(f.lo,i),fcVal(f.hi,i),big); cell='<div class="v sn'+(big>0.05?'':' z')+'">'+(big>0.05?fmtIn(big):'–')+(rg?'<small>'+rg+'</small>':'')+'</div>'; } } }
+    h+='<div class="d">'+(o===0?'Today':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dObj(dt).getDay()])+'<small>'+fmtShort(dt)+'</small></div><div class="v sky">'+skyWord(dayVal(p,'code',o))+'</div><div class="v">'+(hi==null?'—':Math.round(hi)+'°')+' / '+(lo==null?'—':Math.round(lo)+'°')+'</div><div class="v">'+(g==null?'—':Math.round(g))+'</div>'+cell; }
+  return h+'</div></div>'+outlookHtml(k,p,f,pm,lvl); }
+/* setFcPick(hill, key) — the drop-down's choice: 'blend' or a model's key. The forecast and the outlook both follow it. */
+function setFcPick(k,v){ FC_PICK[k]=v; wxGet(function(wx){ renderWxOpen(k,wx); }); }
+/* outlookHtml — the long-term outlook (Dec 10 2026): days 8-15 as one strip under the 7 days, for the height the
+   toggle shows (the row label names it). It follows the drop-down:
+   · "Snow": the RANGE for each day, lowest to highest model. No big number: one number that far out is false precision;
+   · a model: that model's own numbers.
+   An empty cell = no model (or not that model) reaches the day. "–" = no snow. Nothing to show in any of the 8
+   days (a model that stops before day 8) = no strip. A range with a two-digit end ("0–12″") gets the class w:
+   smaller letters, so it stays inside its column. p = the phone's weather point (it gives today's date),
+   f = fcPoint, pm = the picked model or null. */
+function outlookHtml(k,p,f,pm,lvl){ if(!f)return ''; var t0=dayVal(p,'time',0); if(!t0)return ''; var r=D.resorts[k]||{}, hd='', cells='', any=false;
+  for(var o=7;o<=14;o++){ var dt=dayPlus(t0,o), i=fcIdx(f,dt), c='<div></div>';
+    if(pm){ var v=fcVal(f.m[pm[0]],i); if(v!=null){ any=true; c=cellIn(v); } }
+    else{ var lo=fcVal(f.lo,i), hi=fcVal(f.hi,i); if(lo!=null&&hi!=null){ any=true; var a=Math.floor(lo+0.05), b=Math.round(hi), tx=(a>=b)?(b+'″'):(a+'–'+b+'″'); c=(b<1)?'<div class="z">–</div>':('<div class="'+(b>=6?'hi':'')+(tx.length>=5?' w':'')+'">'+tx+'</div>'); } }
+    hd+='<div class="h">'+(+dt.slice(8,10))+'</div>'; cells+=c; }
+  if(!any)return '';
+  return '<div class="xp"><div class="xh">Long-term outlook</div><div class="rs out"><div class="h l"></div>'+hd+'<div class="l">'+esc(lvlLabel(r,lvl))+'</div>'+cells+'</div></div>'; }
 function dirUrl(leg){ var p=leg.split(' → '); if(p.length===2){ return 'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(p[0])+'&destination='+encodeURIComponent(p[1]); } return mapsUrl(leg); }
 function legSights(leg){ var al={'Nelson → RED Mountain':'Nelson → Rossland','Rossland → Sandpoint, ID':'Rossland → Sandpoint','Sunshine or Lake Louise → Panorama':'Banff → Panorama'}; var key=al[leg]||leg, rs=D.roadside||[]; for(var i=0;i<rs.length;i++){ if((rs[i].leg||'').split(' · ')[0]===key) return rs[i]; } return null; }
 function dsTg(i){ var e=$('ds-'+i), c=$('dscar-'+i); if(!e)return; if(e.style.display==='none'){ e.style.display='block'; if(c)c.textContent='▴'; } else { e.style.display='none'; if(c)c.textContent='▾'; } }
