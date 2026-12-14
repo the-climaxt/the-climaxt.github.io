@@ -688,6 +688,9 @@ background:repeating-linear-gradient(115deg,var(--pr-pink) 0 15px,transparent 15
 .rs>div.hi{font-weight:700;color:var(--ht)}
 .rs>div:nth-last-child(-n+8){border-bottom:none}
 .rs .tot{font-size:11px;color:var(--pr-text-2);margin-top:6px;grid-column:1 / -1;text-align:left;border:none;padding:0;white-space:normal}
+/* Dec 13 2026: "est." under a weather-model number in the Recent snow strip (a resort's own number has no mark), and in its total line */
+.rs>div small.est{display:block;font-size:9px;font-weight:700;letter-spacing:.2px;color:var(--pr-text-2);line-height:1.1;margin-top:2px}
+.rs .tot i.est{font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.3px;color:var(--pr-text-2)}
 /* Home: the powder-alert rows carry the hill's rail and tap through */
 .card.pow .prow{border-left:3px solid var(--hn);margin-left:-15px;padding-left:22px;cursor:pointer}
 .card.pow .ph .chev{font-weight:400;color:var(--ht);margin-left:5px}
@@ -2485,17 +2488,20 @@ function cachePut(key,data){ try{ localStorage.setItem(key,JSON.stringify({ts:Da
    numbers, then no mark at all. With no mark a row mixes the two kinds unseen, and a resort page that cannot
    be read no longer shows. His word on Dec 13: "back to est". Do not change the mark without him.)
    · The hill card's Yesterday row (Dec 12 2026): a report dated TODAY gives its 24-hour number (renderHill).
+   · The hill card's Recent snow strip (Dec 13 2026): the same number in its newest column, and the resort's
+     24-hour numbers of the days before from "hist" in the same answer (recentHtml, repPast):
+     hist:{d:[report days, the oldest first], h:{hill:{summit|mid|base:[cm or null, one for each day]}}}.
    · Powder alert: a report dated TODAY (the hill's own date) decides the alert and gives the numbers.
    · Snow so far: a report from the last 2 days gives the 7-day and the season numbers.
    Kept 15 min in localStorage (repCache). repGet(cb) calls cb at once with the copy it has (null when it has
    none) and a second time when a newer answer arrives, so a card never waits for the script. No answer
    (offline, the script not updated yet, a wrong token) = null = every number is "est.". The Jul 4 demo: null. */
-var REP_TTL=15*60*1000, REP_PENDING=null;
+var REP_TTL=15*60*1000, REP_PENDING=null, REP_LAST=null;   /* REP_LAST (Dec 13 2026) = the newest answer of repGet; the Recent snow strip reads it */
 function repGood(j){ return !!(j&&j.ok&&j.hills&&typeof j.hills==='object'); }
-function repGet(cb){ if(isDemo()||!D.runsUrl){ cb(null); return; } var c=cacheGet('repCache',REP_TTL); if(repGood(c)){ cb(c); return; }
-  var old=cacheStale('repCache'); if(!repGood(old))old=null; cb(old);
+function repGet(cb){ if(isDemo()||!D.runsUrl){ REP_LAST=null; cb(null); return; } var c=cacheGet('repCache',REP_TTL); if(repGood(c)){ REP_LAST=c; cb(c); return; }
+  var old=cacheStale('repCache'); if(!repGood(old))old=null; REP_LAST=old; cb(old);
   if(!REP_PENDING){ try{ REP_PENDING=crewGet(D.runsUrl+'?snow=1').then(function(j){ REP_PENDING=null; if(!repGood(j))return null; cachePut('repCache',j); return j; }).catch(function(){ REP_PENDING=null; return null; }); }catch(e){ REP_PENDING=null; return; } }   /* crewGet needs gnar-score.js: if that file did not load there is no report, and Home must still draw */
-  REP_PENDING.then(function(j){ if(j)cb(j); }); }
+  REP_PENDING.then(function(j){ if(j){ REP_LAST=j; cb(j); } }); }
 /* hillDay(wx, hill, offset) — the date at the hill as "2027-02-13", offset days from today (the hill's own clock) */
 function hillDay(wx,k,off){ var p=wxOf(wx,k,'mid')||wxOf(wx,k,'summit')||wxOf(wx,k,'base'); return (p&&p.d&&p.d.time)?(dayVal(p,'time',off||0)||null):null; }
 /* repHill — that hill's report when it carries numbers · repToday — only when it is dated today at the hill ·
@@ -2505,6 +2511,10 @@ function repToday(rep,wx,k){ var h=repHill(rep,k), t=hillDay(wx,k,0); return (h&
 function repRecent(rep,wx,k){ var h=repHill(rep,k); if(!h)return null; if(h.nd)return (h.at&&(Date.now()-h.at)<2*864e5)?h:null; var t=hillDay(wx,k,-2); return (h.d&&t&&h.d>=t)?h:null; }
 /* repIn(report, height, field) — one resort number in inches; null when the resort does not give it */
 function repIn(h,l,f){ var q=h&&h.p&&h.p[l]; return (q&&q[f]!=null)?toIn(q[f]):null; }
+/* repPast(answer, hill, height, day) — the resort's own 24-hour number (inches) in its report of that day
+   ("2026-12-13"), from the days the script keeps. null = no number for that day: the resort had no report that
+   day, the resort does not measure at this height, or the script is older than Dec 13 2026 (no "hist"). */
+function repPast(rep,k,l,day){ var H=rep&&rep.hist, i=(H&&day&&Array.isArray(H.d))?H.d.indexOf(day):-1, a=(i>=0&&H.h&&H.h[k])?H.h[k][l]:null, v=Array.isArray(a)?a[i]:null; return (v==null||isNaN(v))?null:toIn(+v); }
 var EST='<i class="est">est.</i>';   /* the mark beside a number that came from the weather model */
 
 /* ---- 0b. The blended forecast (Dec 10 2026) ----
@@ -3921,14 +3931,28 @@ function toggleWx(k,which){ if(which==='fc')FC_PICK[k]='blend';   /* Dec 10 2026
 function setFcLvl(k,l){ FC_LVL[k]=l; wxGet(function(wx){ renderWxOpen(k,wx); }); }
 function renderWxOpen(k,wx){ var box=$('snx-'+k); if(!box)return; var open=WX_OPEN[k];
   ['rec','fc'].forEach(function(w){ var b=$('xb-'+k+'-'+w); if(b){ b.className='btn'+(open===w?' on':''); b.innerHTML=(w==='rec'?'Recent snow ':'7-day forecast ')+(open===w?'▴':'▾'); } });
-  box.innerHTML=(!open||!wx||!wx[k])?'':(open==='rec'?recentHtml(k,wx):forecastHtml(k,wx)); }
-/* recentHtml — the last 7 days as a strip: dates across, summit / mid / base down, the totals in one line */
-function recentHtml(k,wx){ var r=D.resorts[k]||{}, m=wxOf(wx,k,'mid'); if(!m)return ''; var h='<div class="xp"><div class="xh">Recent snow <span>last 7 days</span></div><div class="rs"><div class="h l"></div>';
+  box.innerHTML=(!open||!wx||!wx[k])?'':(open==='rec'?recentHtml(k,wx,REP_LAST):forecastHtml(k,wx)); }
+/* recentHtml — the last 7 days as a strip: dates across, summit / mid / base down, the totals in one line.
+   Dec 13 2026 (Tanner: "I'd rather it take the resorts numbers"; rep = the answer of repGet) —
+   A CELL is the resort's own 24-hour number when there is one, with no mark. Else it is the weather model's
+   number for that day with "est." under it (the rule of "0. Resort reports"). A dash (no snow, or no number)
+   has no mark. A resort measures at one or two heights, so the other rows are the model's (Tanner's call).
+   WHICH REPORT FILLS WHICH COLUMN: a resort's 24 hours end at about 6 am of the report day, so the report of
+   Dec 13 fills the column of Dec 12. The newest column (yesterday) takes the report dated today, exactly as
+   the Yesterday row above the strip does, so the two always agree; when that report is not here, and for
+   every older column, the number is the one the script saved for that report day (repPast).
+   THE TOTAL LINE: a height's own 7-day number from the resort when its report is at most 2 days old (the rule
+   of Snow so far). Else the sum of the 7 cells, with "est." when a model number is in the sum. */
+function recentHtml(k,wx,rep){ var r=D.resorts[k]||{}, m=wxOf(wx,k,'mid'); if(!m)return ''; var h='<div class="xp"><div class="xh">Recent snow <span>last 7 days</span></div><div class="rs"><div class="h l"></div>';
   for(var o=-7;o<=-1;o++){ var dt=dayVal(m,'time',o)||''; h+='<div class="h">'+(dt?+dt.slice(8,10):'')+'</div>'; }
-  var tot={};
-  [['Summit','summit'],[midLabel(r),'mid'],['Base','base']].forEach(function(L){ var p=wxOf(wx,k,L[1]), t=0; h+='<div class="l">'+esc(L[0])+'</div>'; for(var o2=-7;o2<=-1;o2++){ var v=snowIn(p,o2); if(v!=null)t+=v; h+=cellIn(v); } tot[L[1]]=p?t:null; });
-  h+='<div class="tot">7-day total · summit '+(tot.summit==null?'—':fmtIn(tot.summit))+' · '+esc(midShort(r))+' '+(tot.mid==null?'—':fmtIn(tot.mid))+' · base '+(tot.base==null?'—':fmtIn(tot.base))+'</div></div></div>'; return h; }
-function cellIn(v){ if(v==null)return '<div class="z">—</div>'; var z=!(v>0.05); return '<div class="'+(z?'z':v>=6?'hi':'')+'">'+(z?'–':fmtIn(v))+'</div>'; }
+  var tot={}, live=repToday(rep,wx,k), rec=repRecent(rep,wx,k);
+  [['Summit','summit'],[midLabel(r),'mid'],['Base','base']].forEach(function(L){ var l=L[1], p=wxOf(wx,k,l), t=0, any=false, mod=false; h+='<div class="l">'+esc(L[0])+'</div>';
+    for(var o2=-7;o2<=-1;o2++){ var rv=(o2===-1)?repIn(live,l,'h24'):null; if(rv==null)rv=repPast(rep,k,l,hillDay(wx,k,o2+1));      /* the resort's number for this day, or null */
+      if(rv!=null){ t+=rv; any=true; h+=cellIn(rv); }
+      else { var v=snowIn(p,o2); if(v!=null){ t+=v; any=true; mod=true; } h+=cellIn(v,true); } }                                   /* the model's number, marked */
+    var d7=repIn(rec,l,'d7'); tot[l]=(d7!=null)?fmtIn(d7):(any?fmtIn(t)+(mod?' '+EST:''):'—'); });
+  h+='<div class="tot">7-day total · summit '+tot.summit+' · '+esc(midShort(r))+' '+tot.mid+' · base '+tot.base+'</div></div></div>'; return h; }
+function cellIn(v,est){ if(v==null)return '<div class="z">—</div>'; var z=!(v>0.05); return '<div class="'+(z?'z':v>=6?'hi':'')+'">'+(z?'–':fmtIn(v)+(est?'<small class="est">est.</small>':''))+'</div>'; }   /* est (Dec 13 2026) = a weather-model number in the Recent snow strip: "est." under it; a dash gets no mark */
 /* forecastHtml — a Base / mid / Summit toggle, then a row per day for that height: sky · hi/lo · gusts · snow.
    Dec 10 2026 — with a blended forecast for the point (fcPoint, see "0b. The blended forecast"):
    · the big snow number is the BLEND, with the range (lowest to highest model) in small text under it;
