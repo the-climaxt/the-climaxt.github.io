@@ -2454,9 +2454,12 @@ function accStyle(k){ var a=hillAcc(k); return ' style="--hn:'+a[0]+';--ht:'+a[1
 function dayVal(p,f,off){ var i=p.day0+off; return (i>=0&&i<p.d[f].length)?p.d[f][i]:null; }
 function snowIn(p,off){ if(!p)return null; var v=dayVal(p,'snow',off); return v==null?null:toIn(v); }
 /* stormOf(point) — the running storm: today's snow so far (since midnight, from the hourly values) plus the days
-   before it, counting back from yesterday while each day had 1″ or more; the first day under 1″ ends it.
-   {total inches, days}; a day (today included) counts toward "days" when it had 1″ or more. */
-function stormOf(p){ var t=0,n=0, td=(p&&p.sm!=null)?toIn(p.sm):0; if(td>0){ t+=td; if(td>=1)n++; } for(var off=-1;off>=-14;off--){ var v=snowIn(p,off); if(v==null||v<1)break; t+=v; n++; } return {total:t,days:n}; }
+   before it, counting back from yesterday while each day had STORM_LINK (2″) or more; the first day under it
+   ends the storm. {total inches, days}; a day (today included) counts toward "days" when it had STORM_LINK or more.
+   Dec 20 2026: the link was 1″. Tanner asked if 1″ is a storm or a flurry, then: "Let's do 2″".
+   Storm coming (1b) joins its days with the same number, so the two cards agree. */
+var STORM_LINK=2;
+function stormOf(p){ var t=0,n=0, td=(p&&p.sm!=null)?toIn(p.sm):0; if(td>0){ t+=td; if(td>=STORM_LINK)n++; } for(var off=-1;off>=-14;off--){ var v=snowIn(p,off); if(v==null||v<STORM_LINK)break; t+=v; n++; } return {total:t,days:n}; }
 /* the depth ladder — real heights on a six-foot rider: ankle 4″ · shin 10″ · knee 20″ · nuts 32″ · waist 40″ · tits 50″ · head 72″ */
 function depthWord(n){ return n<4?'a dusting':n<10?'ankle deep':n<20?'shin deep':n<32?'knee deep':n<40?'nuts deep':n<50?'waist deep':n<72?'tits deep':'over the head'; }
 /* skyWord(code) — the WMO weather code as one plain word */
@@ -2612,38 +2615,68 @@ function powCardHtml(wx,rep){ if(!wx)return ''; var idx=tripDayIdx(), today=(idx
 function powSlot(){ return '<div id="powslot"></div>'; }
 function fillPow(){ if(!$('powslot'))return; wxGet(function(wx){ repGet(function(rep){ var el=$('powslot'); if(el)el.innerHTML=powCardHtml(wx,rep); }); }); }
 
-/* ---- 1b. Storm coming (Nov 16 2026) ----
-   The powder alert's quiet partner: FORECAST snow, not fallen snow, so it is drawn as an outline (dashed border,
-   no filled band) and cannot be read as snow on the ground. A hill shows when any single day of the next
-   days (tomorrow onward) has STORM_IN inches or more in the forecast at any of its three heights.
-   One row per hill: the day ("Wed Nov 18"), or each day with its inches when more than one qualifies
-   ("Wed 8″ · Thu 12″"); at the right the biggest day's inches and the height it is forecast at. Biggest first.
-   Rows wear the hill's colour and tap through to its card on the Snow tab. Nothing qualifies → no card. It sits
-   directly under the powder alert. */
-/* Dec 10 2026 — the blend (see "0b. The blended forecast"). With a blended forecast:
-   · the number is the BLEND, and the card looks STORM_DAYS_FC (5) days ahead (Tanner, Dec 10 2026);
-   · only the blend's own number can put a hill on the card. The top of the range alone never does (Tanner, Dec 10);
-   · the range (lowest to highest model) sits under the big number, before the height: "6–13″ · summit";
-   · a day with no blend number at any height does not count;
-   · the script sends centimetres to one decimal, so a blend of exactly 6″ arrives as 5.98″. A blend that SHOWS as
-     6″ must count, so the blend is compared with STORM_IN less 0.05 (the phone's one model is compared as before).
-   With no blended forecast (fcOn false) the card is as it was: the phone's one model, STORM_DAYS (3) days, no range. */
-var STORM_IN=6, STORM_DAYS=3, STORM_DAYS_FC=5, WDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-/* stormRows(wx, fc) — [{k: hill, r: resort, days: [{v: inches, l: height, dt: 'YYYY-MM-DD', rg: range text}], top: the biggest day}].
-   Each day takes the height with the most snow; when two heights tie, the higher one is named. */
-function stormRows(wx,fc){ var rows=[], blend=fcOn(fc), nd=blend?STORM_DAYS_FC:STORM_DAYS; hillOrder().forEach(function(k){ var days=[], top=null;
-    for(var off=1;off<=nd;off++){ var best=null; LVLS.forEach(function(l){ var p=wxOf(wx,k,l); if(!p)return; var dt=p.d.time[p.day0+off], v=null, rg='';
-        if(blend){ var f=fcPoint(fc,k,l), i=(f&&dt)?fcIdx(f,dt):-1; v=f?fcVal(f.b,i):null; if(v!=null)rg=fcRange(fcVal(f.lo,i),fcVal(f.hi,i),v); }
-        else v=snowIn(p,off);
-        if(v!=null&&(!best||v>=best.v))best={v:v,l:l,dt:dt,rg:rg}; });
-      if(best&&best.dt&&best.v>=STORM_IN-(blend?0.05:0)){ days.push(best); if(!top||best.v>top.v)top=best; } }
-    if(top)rows.push({k:k,r:D.resorts[k]||{},days:days,top:top}); });
-  rows.sort(function(a,b){ return b.top.v-a.top.v; }); return rows; }
+/* ---- 1b. Storm coming (Nov 16 2026; storm totals Dec 20 2026) ----
+   The powder alert's quiet partner: FORECAST snow, so it is drawn as an outline (dashed border, no filled band)
+   and cannot be read as snow on the ground. It sits directly under the powder alert. Nothing qualifies → no card.
+   Dec 20 2026 — Tanner saw 7.1″ on this card while the forecast rows added up to about 12″: "I do want the full
+   storm total, not just the biggest day of the storm". Until then the big number was the biggest single day.
+   THE RULES NOW
+   · A STORM = days in a row with STORM_LINK (2″) or more each, at one height. A day under 2″ ends it.
+     The powder alert counts back with the same number (stormOf).
+   · The big number = the storm's TOTAL: all its days added up. Days already past count (so the number does not
+     get smaller while it snows); they are the weather model's daily numbers, the ones the powder alert uses.
+   · A storm puts its hill on the card when all three are true: one of its days has STORM_IN (6″) or more; it
+     has a day after today (snow is still coming); it starts no later than STORM_AHEAD (5) days from today.
+   · The count stops at the last row of the 7-day forecast (today + STORM_LAST) and goes back STORM_BACK days at most.
+   · Each height is added up alone. The height with the biggest total is the one shown and named; with equal
+     totals, the higher one. A hill with two storms shows the bigger.
+   · One row per hill: its days ("Sun–Mon"; one day = "Wed Nov 18"; more than 7 days = dates) and, for more than
+     one day, the biggest day with its inches. At the right: the total and the height. Biggest total first.
+     Rows wear the hill's colour and tap through to its card on the Snow tab.
+   WITH A BLENDED FORECAST (see "0b. The blended forecast") today and the coming days are the BLEND's numbers:
+   · only the blend's own number counts (not the top of the range, not the phone's one model: Tanner, Dec 10);
+   · a day with no blend number ends the storm;
+   · the range sits under the total, before the height ("14–31″ · summit"): the lowest and the highest storm
+     total among the single models that have a number for every blend day of the storm (two models or more),
+     with the past days' snow added to both ends;
+   · the script sends centimetres to one decimal, so a blend of exactly 6″ arrives as 5.98″. A blend that SHOWS
+     as 6″ (or 2″) must count, so a blend number is compared with the limit less 0.05.
+   WITH NO BLENDED FORECAST (fcOn false) the numbers are the phone's one model, and there is no range. */
+var STORM_IN=6, STORM_AHEAD=5, STORM_LAST=6, STORM_BACK=14, WDAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+/* stormDay(wx, fc, hill, height, offset, blend) — that day's snow in inches at one height; null = no number.
+   Past days (offset under 0): the phone's model. Today and after: the blend when there is one, else the phone's model. */
+function stormDay(wx,fc,k,l,off,blend){ var p=wxOf(wx,k,l); if(!p)return null; if(off<0||!blend)return snowIn(p,off);
+  var f=fcPoint(fc,k,l), dt=dayVal(p,'time',off); return (f&&dt)?fcVal(f.b,fcIdx(f,dt)):null; }
+/* stormShows(storm, tol) — the three tests that put a storm on the card: a day of STORM_IN or more, a day after
+   today, a start no later than STORM_AHEAD days from today. tol = the 0.05 of a blend number (0 with no blend). */
+function stormShows(s,tol){ var a=s.days[0].off, z=s.days[s.days.length-1].off; return s.top.v>=STORM_IN-(s.top.off>=0?tol:0)&&z>=1&&a<=STORM_AHEAD; }
+/* stormRange(fc, hill, height, storm) — the small line under a blend total; '' = no line */
+function stormRange(fc,k,l,s){ var f=fcPoint(fc,k,l); if(!f)return ''; var past=0, idx=[], lo=null, hi=null, n=0;
+  s.days.forEach(function(d){ if(d.off<0)past+=d.v; else idx.push(fcIdx(f,d.dt)); });
+  Object.keys(f.m).forEach(function(key){ var t=0; for(var i=0;i<idx.length;i++){ var v=fcVal(f.m[key],idx[i]); if(v==null)return; t+=v; }   /* a model with no number for one of the days gives no total */
+    n++; if(lo==null||t<lo)lo=t; if(hi==null||t>hi)hi=t; });
+  return n<2?'':fcRange(Math.min(lo+past,s.total),hi+past,s.total); }
+/* stormRows(wx, fc) — one row for each hill that has a storm to show, biggest total first:
+   [{k: hill, r: resort, l: height, days: [{off: days from today, v: inches, dt: 'YYYY-MM-DD'}], top: the biggest day, total: inches, rg: range text}] */
+function stormRows(wx,fc){ var rows=[], blend=fcOn(fc), tol=blend?0.05:0;
+  hillOrder().forEach(function(k){ var pick=null;
+    LVLS.forEach(function(l){ var p=wxOf(wx,k,l), run=null; if(!p)return;
+      function done(){ if(run&&stormShows(run,tol)&&(!pick||run.total>=pick.total)){ run.l=l; pick=run; } run=null; }   /* >= : with equal totals the later one stays, and LVLS runs base to summit */
+      for(var off=-STORM_BACK;off<=STORM_LAST;off++){ var dt=dayVal(p,'time',off), v=dt?stormDay(wx,fc,k,l,off,blend):null;
+        if(v==null||v<STORM_LINK-((blend&&off>=0)?tol:0)){ done(); continue; }                                              /* a day under the link, or with no number, ends the storm */
+        if(!run)run={days:[],total:0,top:null};
+        var d={off:off,v:v,dt:dt}; run.days.push(d); run.total+=v; if(!run.top||v>run.top.v)run.top=d; }
+      done(); });
+    if(pick)rows.push({k:k,r:D.resorts[k]||{},l:pick.l,days:pick.days,top:pick.top,total:pick.total,rg:blend?stormRange(fc,k,pick.l,pick):''}); });
+  rows.sort(function(a,b){ return b.total-a.total; }); return rows; }
+/* stormSpan(days) — the storm's days in words: "Wed Nov 18" (one day), "Sun–Mon" (up to 7 days), "Nov 13–Nov 20" (more) */
+function stormSpan(days){ var a=days[0].dt, z=days[days.length-1].dt, n=days.length; if(n===1)return WDAY[dObj(a).getDay()]+' '+fmtShort(a);
+  return n<=7?(WDAY[dObj(a).getDay()]+'–'+WDAY[dObj(z).getDay()]):(fmtShort(a)+'–'+fmtShort(z)); }
 function stormCardHtml(wx,fc){ if(!wx)return ''; var rows=stormRows(wx,fc); if(!rows.length)return '';
-  var h='<div class="card storm"><div class="powhd"><h2>Storm coming</h2><span class="when">forecast · next '+(fcOn(fc)?STORM_DAYS_FC:STORM_DAYS)+' days</span></div>';
-  rows.forEach(function(x){ var line=x.days.length===1?(WDAY[dObj(x.top.dt).getDay()]+' '+fmtShort(x.top.dt)):x.days.map(function(d){ return WDAY[dObj(d.dt).getDay()]+' '+fmtIn(d.v); }).join(' · ');
-    var where=x.top.l==='summit'?'summit':x.top.l==='base'?'base':midShort(x.r);
-    h+='<div class="prow"'+accStyle(x.k)+' onclick="goHill(\''+x.k+'\')"><div class="pn"><div class="ph">'+esc(shortName(x.k))+'<span class="chev">›</span></div><div class="pj">'+esc(line)+'</div></div><div class="pin">'+fmtIn(x.top.v)+'<small>'+(x.top.rg?esc(x.top.rg)+' · ':'')+esc(where)+'</small></div></div>'; });
+  var h='<div class="card storm"><div class="powhd"><h2>Storm coming</h2><span class="when">forecast · storm total</span></div>';
+  rows.forEach(function(x){ var n=x.days.length, line=stormSpan(x.days); if(n>1)line+=' · biggest day '+(n<=7?WDAY[dObj(x.top.dt).getDay()]:fmtShort(x.top.dt))+' '+fmtIn(x.top.v);
+    var where=x.l==='summit'?'summit':x.l==='base'?'base':midShort(x.r);
+    h+='<div class="prow"'+accStyle(x.k)+' onclick="goHill(\''+x.k+'\')"><div class="pn"><div class="ph">'+esc(shortName(x.k))+'<span class="chev">›</span></div><div class="pj">'+esc(line)+'</div></div><div class="pin">'+fmtIn(x.total)+'<small>'+(x.rg?esc(x.rg)+' · ':'')+esc(where)+'</small></div></div>'; });
   return h+'</div>'; }
 /* stormSlot() / fillStorm() — the same placeholder pattern as the powder alert. The card draws at once from the
    copy of the blend it has, and again when a newer one arrives (fcGet). */
