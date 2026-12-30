@@ -600,6 +600,7 @@ background:repeating-linear-gradient(115deg,var(--pr-pink) 0 15px,transparent 15
 .card.storm .powhd .when{font-size:11px;font-weight:700;letter-spacing:.3px}
 .card.storm .prow{display:flex;align-items:baseline;gap:10px;padding:7px 0 7px 22px;border-bottom:1px solid var(--pr-hairline);border-left:3px solid var(--hn);margin-left:-15px;cursor:pointer}
 .card.storm .prow:last-of-type{border-bottom:none}
+.card.storm .pnote{font-size:11px;color:var(--pr-text-2);padding-top:7px}   /* Dec 29 2026: "Models last read ... ago"; the look of the powder alert's note */
 .card.storm .prow .pn{flex:1;min-width:0}
 .card.storm .prow .ph{font-weight:700;font-size:15px}
 .card.storm .prow .ph .chev{font-weight:400;color:var(--ht);margin-left:5px}
@@ -649,6 +650,8 @@ background:repeating-linear-gradient(115deg,var(--pr-pink) 0 15px,transparent 15
 .xp{margin-top:10px;border-top:1px solid var(--pr-border);padding-top:8px}
 .xp .xh{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--ht);display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
 .xp .xh span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--pr-text-2)}
+/* Dec 29 2026: the grey line under the forecast rows when the blend is old (fcAgeHtml); the look of .rs .tot */
+.xp .fcage{font-size:11px;color:var(--pr-text-2);margin-top:6px}
 /* a segmented toggle (Base / mid / Summit on the forecast; Summit / Mid on Snow so far) */
 .seg{display:flex;gap:4px;background:var(--pr-hairline);border-radius:999px;padding:3px;margin:4px 0 8px}
 .seg div{flex:1;text-align:center;font-size:11.5px;font-weight:700;padding:5px 6px;border-radius:999px;color:var(--pr-text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
@@ -2537,17 +2540,64 @@ var EST='<i class="est">est.</i>';   /* the mark beside a number that came from 
    THE SAFE RULE: no answer (offline with no copy, the script not updated yet, a wrong token, the Jul 4 demo), or
    a copy that the script made more than FC_MAX_AGE ago = the app shows its own one-model forecast with no
    range, exactly as before Dec 10.
+   Dec 29 2026 (Tanner; SNOW-BLEND-PLAN.md sections 26 to 28):
+   - FC_MAX_AGE is 36 hours (it was 12). A blend that is FC_AGE_SHOW (6 hours) old or more says so in one grey
+     line: "Models last read 14 hours ago" (fcAgeText), under the forecast rows and in Storm coming.
+   - A copy that is more than FC_FILL_AFTER (3 hours) old is kept FC_TTL_OLD (10 minutes), not 60: the phone
+     asks the script again soon, so a new blend shows soon (fcTtl).
+   - THE PHONE FILL (fcFill). The weather service refuses the script most of the day, because Google's
+     addresses are shared. A phone has its own address. When a FRESH answer from the script is more than
+     FC_FILL_AFTER old, this phone asks the script "may I fill?" (GET ?fcfill=1). On "go" it gets the
+     address the script names from the weather service and sends the answer to the script, unread
+     (POST action 'fcfill'). The script makes the blend; this phone asks for it (?fc=1) and draws it.
+     The phone does no snow arithmetic. No "go" (the blend is fresh, another phone is at it, an older
+     script) = nothing happens. At most one try in FC_FILL_EVERY; none with the phone's data saver on.
    Kept FC_TTL (60 min) in localStorage (fcCache). fcGet(cb) calls cb at once with the copy it has (null when it
    has none) and a second time when a newer answer arrives, so a card never waits for the script. FC_LAST is the
    copy the Snow tab draws from. A day is found by its DATE (fcIdx), so a copy saved last night still lines up
    with this morning's rows. */
-var FC_TTL=60*60*1000, FC_MAX_AGE=12*60*60*1000, FC_PENDING=null, FC_LAST=null;
+var FC_TTL=60*60*1000, FC_MAX_AGE=36*60*60*1000, FC_PENDING=null, FC_LAST=null;
+var FC_TTL_OLD=10*60*1000;                     /* an old copy (see FC_FILL_AFTER) is kept this long, not FC_TTL */
+var FC_FILL_AFTER=3*60*60*1000;                /* a blend older than this: this phone may fill (the script reads every 2 hours) */
+var FC_FILL_EVERY=15*60*1000;                  /* this phone tries a fill at most once in this time (localStorage fcFillTry) */
+var FC_FILL_HOST='https://api.open-meteo.com/v1/forecast?';   /* the only address a fill may fetch */
+var FC_AGE_SHOW=6*60*60*1000;                  /* a blend this old or older says its age (fcAgeText) */
+var FC_FILLING=false, FC_FILL_CBS=[];          /* a fill is running; the cards that want to draw again when it ends */
 var FC_PICK={};   /* hill → what its forecast shows: 'blend' (the default) or one model's key. Never saved: it goes back to the blend each time the forecast opens */
 function fcGood(j){ return !!(j&&j.ok&&j.at&&j.hills&&typeof j.hills==='object'&&Array.isArray(j.models)); }
-function fcGet(cb){ if(isDemo()||!D.runsUrl){ FC_LAST=null; cb(null); return; } var c=cacheGet('fcCache',FC_TTL); if(fcGood(c)){ FC_LAST=c; cb(c); return; }
+function fcGet(cb){ if(isDemo()||!D.runsUrl){ FC_LAST=null; cb(null); return; } var c=cacheGet('fcCache',fcTtl()); if(fcGood(c)){ FC_LAST=c; cb(c); return; }
   var old=cacheStale('fcCache'); if(!fcGood(old))old=null; FC_LAST=old; cb(old);
   if(!FC_PENDING){ try{ FC_PENDING=crewGet(D.runsUrl+'?fc=1').then(function(j){ FC_PENDING=null; if(!fcGood(j))return null; cachePut('fcCache',j); return j; }).catch(function(){ FC_PENDING=null; return null; }); }catch(e){ FC_PENDING=null; return; } }   /* crewGet needs gnar-score.js: if that file did not load there is no blend, and the cards must still draw */
-  FC_PENDING.then(function(j){ if(j){ FC_LAST=j; cb(j); } }); }
+  FC_PENDING.then(function(j){ if(j){ FC_LAST=j; cb(j); if(fcFillDue(j))fcFill(cb); } }); }
+/* fcTtl() - how long the copy in localStorage is kept: FC_TTL, or FC_TTL_OLD when the copy is old enough for a fill */
+function fcTtl(){ var o=cacheStale('fcCache'); return (fcGood(o)&&fcFillDue(o))?FC_TTL_OLD:FC_TTL; }
+/* fcFillDue(fc) - true when the script made this blend more than FC_FILL_AFTER ago */
+function fcFillDue(fc){ return fcGood(fc)&&(Date.now()-fc.at)>FC_FILL_AFTER; }
+/* fcFill(cb) - THE PHONE FILL (Dec 29 2026; the rules are in the comment at the top of this part).
+   cb gets the new blend when the script has made one from this phone's data. Every failure is silent: the
+   cards keep what they show. The steps:
+   1. GET ?fcfill=1 - the script says {go:true, id, url} or no;
+   2. fetch url (it must start with FC_FILL_HOST) - the weather service's answer, as text;
+   3. POST {action:'fcfill', k, id, list: that text} - one way, like every POST of this app (crewPost);
+   4. GET ?fc=1 - the blend the script made; kept in fcCache like any other answer. */
+function fcFill(cb){ if(cb)FC_FILL_CBS.push(cb); if(FC_FILLING)return;
+  function end(j){ FC_FILLING=false; var cbs=FC_FILL_CBS; FC_FILL_CBS=[]; if(j){ FC_LAST=j; cbs.forEach(function(f){ try{ f(j); }catch(e){} }); } }
+  try{ if(isDemo()||!D.runsUrl||navigator.onLine===false||(navigator.connection&&navigator.connection.saveData)){ FC_FILL_CBS=[]; return; }
+    if(Date.now()-(+localStorage.getItem('fcFillTry')||0)<FC_FILL_EVERY){ FC_FILL_CBS=[]; return; }
+    localStorage.setItem('fcFillTry',String(Date.now())); }catch(e){ FC_FILL_CBS=[]; return; }
+  FC_FILLING=true;
+  crewGet(D.runsUrl+'?fcfill=1').then(function(a){
+    if(!a||a.go!==true||!a.id||typeof a.url!=='string'||a.url.indexOf(FC_FILL_HOST)!==0)return null;
+    return fetch(a.url).then(function(x){ if(!x.ok)throw new Error('weather'); return x.text(); }).then(function(text){
+      if(text.charAt(0)!=='[')return null;                       /* the service answers with a list: one item for each point */
+      return crewToken().then(function(k){ return fetch(D.runsUrl,{method:'POST',mode:'no-cors',body:'{"action":"fcfill",'+(k?'"k":'+JSON.stringify(k)+',':'')+'"id":'+JSON.stringify(String(a.id))+',"list":'+text+'}'}); })
+        .then(function(){ return crewGet(D.runsUrl+'?fc=1'); })
+        .then(function(j){ if(fcGood(j)&&!fcFillDue(j)){ cachePut('fcCache',j); return j; } return null; }); }); })
+    .then(end).catch(function(){ end(null); }); }
+/* fcAgeText(fc) - '' for a blend that is not shown or is younger than FC_AGE_SHOW; else "Models last read 14 hours ago" */
+function fcAgeText(fc){ if(!fcOn(fc))return ''; var a=Date.now()-fc.at; return a<FC_AGE_SHOW?'':('Models last read '+Math.round(a/36e5)+' hours ago'); }
+/* fcAgeHtml(fc) - that line for the forecast of a hill card; '' when there is nothing to say */
+function fcAgeHtml(fc){ var t=fcAgeText(fc); return t?('<div class="fcage">'+t+'</div>'):''; }
 /* fcOn(fc) — true when there is a blend to show: a good answer that the script made less than FC_MAX_AGE ago */
 function fcOn(fc){ return fcGood(fc)&&(Date.now()-fc.at)<FC_MAX_AGE; }
 /* fcPoint(fc, hill, height) — that point's forecast {d0, b, lo, hi, m}, or null (then the phone's own forecast shows) */
@@ -2677,6 +2727,7 @@ function stormCardHtml(wx,fc){ if(!wx)return ''; var rows=stormRows(wx,fc); if(!
   rows.forEach(function(x){ var n=x.days.length, line=stormSpan(x.days); if(n>1)line+=' · biggest day '+(n<=7?WDAY[dObj(x.top.dt).getDay()]:fmtShort(x.top.dt))+' '+fmtIn(x.top.v);
     var where=x.l==='summit'?'summit':x.l==='base'?'base':midShort(x.r);
     h+='<div class="prow"'+accStyle(x.k)+' onclick="goHill(\''+x.k+'\')"><div class="pn"><div class="ph">'+esc(shortName(x.k))+'<span class="chev">›</span></div><div class="pj">'+esc(line)+'</div></div><div class="pin">'+fmtIn(x.total)+'<small>'+(x.rg?esc(x.rg)+' · ':'')+esc(where)+'</small></div></div>'; });
+  var ag=fcAgeText(fc); if(ag)h+='<div class="pnote">'+ag+'</div>';   /* Dec 29 2026: an old blend says its age */
   return h+'</div>'; }
 /* stormSlot() / fillStorm() — the same placeholder pattern as the powder alert. The card draws at once from the
    copy of the blend it has, and again when a newer one arrives (fcGet). */
@@ -4009,7 +4060,7 @@ function forecastHtml(k,wx){ var r=D.resorts[k]||{}, lvl=FC_LVL[k]||'mid', p=wxO
       if(pm){ var v=fcVal(f.m[pm[0]],i); cell=(v==null)?'<div class="v sn z"></div>':('<div class="v sn'+(v>0.05?'':' z')+'">'+(v>0.05?fmtIn(v):'–')+'</div>'); }
       else{ var big=fcVal(f.b,i); if(big!=null){ var rg=fcRange(fcVal(f.lo,i),fcVal(f.hi,i),big); cell='<div class="v sn'+(big>0.05?'':' z')+'">'+(big>0.05?fmtIn(big):'–')+(rg?'<small>'+rg+'</small>':'')+'</div>'; } } }
     h+='<div class="d">'+(o===0?'Today':['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dObj(dt).getDay()])+'<small>'+fmtShort(dt)+'</small></div><div class="v sky">'+skyWord(dayVal(p,'code',o))+'</div><div class="v">'+(hi==null?'—':Math.round(hi)+'°')+' / '+(lo==null?'—':Math.round(lo)+'°')+'</div><div class="v">'+(g==null?'—':Math.round(g))+'</div>'+cell; }
-  return h+'</div></div>'+outlookHtml(k,p,f,pm,lvl); }
+  return h+'</div>'+(f?fcAgeHtml(FC_LAST):'')+'</div>'+outlookHtml(k,p,f,pm,lvl); }
 /* setFcPick(hill, key) — the drop-down's choice: 'blend' or a model's key. The forecast and the outlook both follow it. */
 function setFcPick(k,v){ FC_PICK[k]=v; wxGet(function(wx){ renderWxOpen(k,wx); }); }
 /* outlookHtml — the long-term outlook (Dec 10 2026): days 8-15 as one strip under the 7 days, for the height the
@@ -4429,11 +4480,18 @@ function resetData(){localStorage.removeItem('dataOverride');toast('Cleared — 
    checks for REAL signal first (a small download, not just navigator.onLine) and does nothing without it. With
    signal it downloads the trip data and the app's own files again, replacing each one only when the new copy has
    arrived, then reloads. Saved maps are never touched. */
+/* snowExpire() - Dec 29 2026 (Tanner, on this button: "pull new data regardless of age"). The saved snow copies
+   (wxCache = the weather, repCache = the resort reports, fcCache = the blend) are marked as old, so the app asks
+   for each again at once. They are not deleted: with no answer the cards still draw from them (cacheStale).
+   The note of this phone's last fill try goes too, so the phone may fill again. Not touched: wxSeason. */
+function snowExpire(){ ['wxCache','repCache','fcCache'].forEach(function(k){ try{ var c=JSON.parse(localStorage.getItem(k)||'null'); if(c&&c.ts){ c.ts=1; localStorage.setItem(k,JSON.stringify(c)); } }catch(e){} });
+  try{ localStorage.removeItem('fcFillTry'); }catch(e){} }
 async function hardRefresh(){
   if(!confirm('Get the latest app and trip data now? Your saved maps stay on this phone.'))return;
   toast('Checking for signal…');
   if(!(await hasSignal(6000))){ alert('No signal right now, so nothing was changed. Everything saved on this phone is still here. Try again when you have signal.'); return; }
   toast('Refreshing…');
+  snowExpire();                                  /* Dec 29 2026: the snow copies are asked for again after the reload */
   var tx=await tdFetch(15000,120000);
   if(tx&&tdValid(tx))await tdSave(tx);
   await swAsk({t:'refresh-shell'},30000);       /* the service worker re-downloads index.html, 3d.html, fonts … */
