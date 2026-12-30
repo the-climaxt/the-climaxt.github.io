@@ -2635,16 +2635,34 @@ function dayPlus(s,n){ var d=dObj(s); return ymd(new Date(d.getFullYear(),d.getM
    the alert (the same 3″ at mid / 6″ at the summit, each at the height where the resort measures) and are the
    numbers shown; the model only fills a height the resort does not report. With no report from today the model
    decides, as above. Every model number carries "est."; one key line under the rows says what "est." means. */
-var POW_MID=3, POW_TOP=6;
+/* Dec 30 2026 (Tanner: "Yes on both"; he agreed to both rules on Dec 19) — two more ways onto the card. Both
+   count only in a report dated today, and they are tried in this order after the overnight rule above:
+   · the BASE: POW_BASE (3″) or more overnight where the resort measures at its base (Schweitzer: the village).
+     The row's big number is the base number, with "at base" under it.
+   · the resort's 24-HOUR number: 3″ at mid, 6″ at the summit or 3″ at the base. The row shows the 24-hour
+     numbers and says "in 24 h"; the big number is the highest height that qualifies.
+   A hill that qualifies overnight at mid or at the summit keeps its row exactly as before.
+   Why: on Dec 19 Lake Louise had 6 cm overnight and 36 cm in 24 hours; on Dec 30 Schweitzer had 8 cm at the
+   village and 0 at the summit. No alert both times. Tests: _work/tests/test_alert_rules.py. */
+var POW_MID=3, POW_TOP=6, POW_BASE=3;
 /* powIn(point) — inches since 4 pm yesterday; yesterday's whole day when the copy has no hourly snow */
 function powIn(p){ if(!p)return null; return p.on!=null?toIn(p.on):snowIn(p,-1); }
 /* powNums(wx, rep, hill) — the row's numbers: s = summit, m = mid, each {v inches, est}. rep:true = a report
    dated today decides (hit). top = the big number: the summit's, or the resort's own number when it measures at
    mid only (then the model's summit number is not shown). */
-function powNums(wx,rep,k){ var h=repToday(rep,wx,k), rs=repIn(h,'summit','on'), rm=repIn(h,'mid','on'), ms=powIn(wxOf(wx,k,'summit')), mm=powIn(wxOf(wx,k,'mid')), has=(rs!=null||rm!=null);
-  var n={rep:has,s:{v:rs!=null?rs:ms,est:rs==null},m:{v:rm!=null?rm:mm,est:rm==null}};
-  n.hit=has?((rm!=null&&rm>=POW_MID)||(rs!=null&&rs>=POW_TOP)):((mm!=null&&mm>=POW_MID)||(ms!=null&&ms>=POW_TOP));
-  n.top=(has&&rs==null)?n.m:n.s; return n; }
+/* (Dec 30 2026) b = the base number, set only when it is the big one or the row shows 24-hour numbers.
+   day:true = the row shows the resort's 24-hour numbers. top = the big number of the row. */
+function powNums(wx,rep,k){ var h=repToday(rep,wx,k), ms=powIn(wxOf(wx,k,'summit')), mm=powIn(wxOf(wx,k,'mid'));
+  var rs=repIn(h,'summit','on'), rm=repIn(h,'mid','on'), rb=repIn(h,'base','on'), ds=repIn(h,'summit','h24'), dm=repIn(h,'mid','h24'), db=repIn(h,'base','h24');
+  var has=(rs!=null||rm!=null||rb!=null||ds!=null||dm!=null||db!=null);
+  var n={rep:has,day:false,hit:false,b:null,s:{v:rs!=null?rs:ms,est:rs==null},m:{v:rm!=null?rm:mm,est:rm==null}};
+  n.top=(has&&rs==null)?n.m:n.s;
+  if(!has){ n.hit=((mm!=null&&mm>=POW_MID)||(ms!=null&&ms>=POW_TOP)); return n; }              /* no report from today: the model decides, as before */
+  if((rm!=null&&rm>=POW_MID)||(rs!=null&&rs>=POW_TOP)){ n.hit=true; return n; }                 /* 1. overnight at mid or at the summit: the row as before */
+  if(rb!=null&&rb>=POW_BASE){ n.hit=true; n.b={v:rb,est:false}; n.top=n.b; return n; }          /* 2. overnight at the base */
+  var qs=(ds!=null&&ds>=POW_TOP), qm=(dm!=null&&dm>=POW_MID), qb=(db!=null&&db>=POW_BASE);     /* 3. the resort's 24-hour number */
+  if(qs||qm||qb){ n.hit=true; n.day=true; n.s={v:ds,est:false}; n.m={v:dm,est:false}; n.b={v:db,est:false}; n.top=qs?n.s:qm?n.m:n.b; }
+  return n; }
 function powLine(wx,k,big){ var s=wxOf(wx,k,'summit'), m=wxOf(wx,k,'mid'); if(!s)return ''; var st=stormOf(s), tot=Math.max(st.total,powIn(s)||0,big||0), w=depthWord(tot); if(st.days>1)w+=' · '+fmtIn(tot)+' over '+st.days+' days';
   var td=snowIn(m,0); if(td!=null&&m&&m.sm!=null)td=Math.max(0,td-toIn(m.sm));   /* today's forecast minus what already fell = still to come */
   if(td!=null&&td>=2)w+=' · refills'; return w; }
@@ -2656,7 +2674,9 @@ function powCardHtml(wx,rep){ if(!wx)return ''; var idx=tripDayIdx(), today=(idx
   var h='<div class="card pow"><div class="powhd"><h2>'+ic('snowflake',14)+' Powder alert</h2><span class="when">'+(hourly?'since 4 pm yesterday':'yesterday')+'</span></div>';
   rids.forEach(function(k,i){ var r=D.resorts[k]||{}, n=N[k], big=n.top, sub='';
     if(big===n.s){ if(n.m.v!=null){ sub=fmtIn(n.m.v)+(n.m.est?' est.':'')+' at '+esc(midShort(r)); if(n.m.est)anyEst=true; } }
+    else if(big===n.b)sub='at base';                                  /* Dec 30 2026: the base number is the big one */
     else sub='at '+esc(midShort(r));
+    if(n.day)sub='in 24 h'+(sub?' · '+sub:'');                        /* Dec 30 2026: the row shows the resort's 24-hour numbers */
     if(big.v!=null&&big.est)anyEst=true;
     h+='<div class="prow'+(i===0?' lead':'')+'"'+accStyle(k)+' onclick="goHill(\''+k+'\')"><div class="pn"><div class="ph">'+esc(shortName(k))+'<span class="chev">›</span>'+(k===today?'<span class="ptag">today</span>':'')+'</div><div class="pj">'+esc(powLine(wx,k,big.v))+'</div></div><div class="pin">'+(big.v==null?'—':fmtIn(big.v)+(big.est?EST:''))+(sub?'<small>'+sub+'</small>':'')+'</div></div>'; });
   if(anyEst)h+='<div class="pnote">est. = from the weather model, not from the resort’s report</div>';
@@ -2676,7 +2696,10 @@ function fillPow(){ if(!$('powslot'))return; wxGet(function(wx){ repGet(function
    · The big number = the storm's TOTAL: all its days added up. Days already past count (so the number does not
      get smaller while it snows); they are the weather model's daily numbers, the ones the powder alert uses.
    · A storm puts its hill on the card when all three are true: one of its days has STORM_IN (6″) or more; it
-     has a day after today (snow is still coming); it starts no later than STORM_AHEAD (5) days from today.
+     ends today or later; it starts no later than STORM_AHEAD (5) days from today.
+     (Dec 30 2026, Tanner: "Yes on both". Before, the second test was "a day after today": a storm of one day
+     left this card at midnight, before it fell, and the powder alert reads only the resort's early-morning
+     number, so that day's snow showed on no card. RED, Dec 30: 6.9″ forecast for the day, no card.)
    · The count stops at the last row of the 7-day forecast (today + STORM_LAST) and goes back STORM_BACK days at most.
    · Each height is added up alone. The height with the biggest total is the one shown and named; with equal
      totals, the higher one. A hill with two storms shows the bigger.
@@ -2699,7 +2722,8 @@ function stormDay(wx,fc,k,l,off,blend){ var p=wxOf(wx,k,l); if(!p)return null; i
   var f=fcPoint(fc,k,l), dt=dayVal(p,'time',off); return (f&&dt)?fcVal(f.b,fcIdx(f,dt)):null; }
 /* stormShows(storm, tol) — the three tests that put a storm on the card: a day of STORM_IN or more, a day after
    today, a start no later than STORM_AHEAD days from today. tol = the 0.05 of a blend number (0 with no blend). */
-function stormShows(s,tol){ var a=s.days[0].off, z=s.days[s.days.length-1].off; return s.top.v>=STORM_IN-(s.top.off>=0?tol:0)&&z>=1&&a<=STORM_AHEAD; }
+/* Dec 30 2026: the second test is now "its last day is today or later" (z>=0; it was z>=1, a day after today). */
+function stormShows(s,tol){ var a=s.days[0].off, z=s.days[s.days.length-1].off; return s.top.v>=STORM_IN-(s.top.off>=0?tol:0)&&z>=0&&a<=STORM_AHEAD; }
 /* stormRange(fc, hill, height, storm) — the small line under a blend total; '' = no line */
 function stormRange(fc,k,l,s){ var f=fcPoint(fc,k,l); if(!f)return ''; var past=0, idx=[], lo=null, hi=null, n=0;
   s.days.forEach(function(d){ if(d.off<0)past+=d.v; else idx.push(fcIdx(f,d.dt)); });
